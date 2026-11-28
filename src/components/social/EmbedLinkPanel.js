@@ -8,7 +8,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Icon } from '../Icons';
 import { useApi } from '../../api/auth';
-import { embedCard, looksLikeVideoLink } from '../../api/embeds';
+import { embedCard, looksLikeVideoLink, videoLinkForServer, PASTE_LINK_MESSAGE } from '../../api/embeds';
 import { colors, fonts, radius, shadow } from '../../theme';
 import { haptic } from '../Toast';
 
@@ -43,19 +43,21 @@ export default function EmbedLinkPanel({ online = true, onChange }) {
   useEffect(() => {
     const raw = link.trim();
     setError('');
-    if (!raw) { setCard(null); return undefined; }
-    if (!looksLikeVideoLink(raw)) { setCard(null); return undefined; }
-    if (!online) { setCard(null); setError('Video links need an online account'); return undefined; }
+    if (!raw) { seq.current++; setCard(null); setBusy(false); return undefined; }
+    if (!online) { seq.current++; setCard(null); setBusy(false); setError('Video links need an online account'); return undefined; }
     const mine = ++seq.current;
     setBusy(true);
     const t = setTimeout(() => {
-      api.request('GET', `/posts/embed-preview?url=${encodeURIComponent(raw)}`)
+      // Not a web address at all: say so here, without a request
+      if (!looksLikeVideoLink(raw)) { setCard(null); setBusy(false); setError(PASTE_LINK_MESSAGE); return; }
+      // The server checks the link and says why it refuses it (friendly message in e.message)
+      api.request('GET', `/posts/embed-preview?url=${encodeURIComponent(videoLinkForServer(raw))}`)
         .then((e) => { if (mine === seq.current) { setCard(embedCard(e)); setBusy(false); } })
         .catch((e) => {
           if (mine !== seq.current) return;
           setCard(null);
           setBusy(false);
-          setError((e && e.message) || 'Paste a YouTube or Facebook video link');
+          setError((e && e.message) || PASTE_LINK_MESSAGE);
         });
     }, 450);
     return () => clearTimeout(t);
@@ -82,8 +84,9 @@ export default function EmbedLinkPanel({ online = true, onChange }) {
           <YouTubeMark />
           <FacebookMark />
         </View>
-        <Text style={styles.title} numberOfLines={1}>Post a video from YouTube or Facebook</Text>
+        <Text style={styles.title} numberOfLines={1}>Import from YouTube/Facebook</Text>
       </View>
+      <Text style={styles.credit}>Embedded, not downloaded: it plays from the original platform and credits its creator.</Text>
 
       {card ? (
         <View style={styles.preview}>
@@ -144,6 +147,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
   marks: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   title: { flex: 1, fontFamily: fonts.serifBold, fontSize: 15, color: colors.fg },
+  credit: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: 10, lineHeight: 16 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, minWidth: 0, backgroundColor: colors.raised, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.fg },
   caption: { marginTop: 10, minHeight: 44, textAlignVertical: 'top' },

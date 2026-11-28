@@ -42,6 +42,9 @@ import { MatchCelebration } from '../components/findlove/MatchCelebration';
 import { useSpend } from '../components/findlove/useSpend';
 import { FiltersSheet, activeFilterCount, INTEREST_OPTIONS } from '../components/findlove/FiltersSheet'; // FIND LOVE HUB: saved discovery filters
 import { ExampleStrip } from '../components/findlove/examples'; // FIND LOVE HUB: example profiles (presentation only)
+import { useOpenProfile } from '../components/social/profileNav'; // FIND LOVE HUB: friends search opens a profile
+import { errorMessage } from '../api/client';
+import { linkByHandle } from '../api/contacts'; // USERNAME CONTACTS: an exact @username match skips the free chat slots
 
 export { DatingPlansScreen, DatingBoostScreen, DatingSettingsScreen, DatingVerifyScreen } from '../components/findlove/AccountScreens';
 import { colors } from '../theme'; // APPEARANCE (item 14): palette tokens
@@ -53,6 +56,12 @@ const DATING_BUBBLES = { mine: grad.wine, theirs: colors.surface, theirsBorder: 
 // Discover › Find Love
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 export function FindLoveTab({ nav, fullscreen = false, initialTab = 'discover' }) {
+  // Discover (not full screen) only shows a launcher. The whole Find Love experience opens full screen (FindLoveHub).
+  if (!fullscreen) return <FindLoveEntry nav={nav} />;
+  return <FindLoveHubBody nav={nav} initialTab={initialTab} />;
+}
+
+function FindLoveHubBody({ nav, initialTab = 'discover' }) {
   const api = useApi();
   const home = useDatingHome();
   const [tab, setTab] = useState(initialTab);
@@ -95,8 +104,9 @@ export function FindLoveTab({ nav, fullscreen = false, initialTab = 'discover' }
   const plan = d.plan.plan;
   const boosting = !!(d.boost && d.boost.active);
   const matchCount = d.counts && (d.counts.matches || d.counts.requests) ? d.counts.matches + d.counts.requests : 0;
-  return (
-    <View style={{ flex: 1 }}>
+  // The profile bar (plan, coins, boost, safety) and the notices scroll away with each pane; only the tabs stay pinned.
+  const top = (
+    <View style={s.hubTop}>
       <View style={s.loveBar}>
         <PlanBadge plan={plan} onPress={() => nav.push('DatingPlans')} />
         <WalletBalancePill wallet="dating_coins" onPress={() => setBuying(true)} />
@@ -107,27 +117,33 @@ export function FindLoveTab({ nav, fullscreen = false, initialTab = 'discover' }
         </PressScale>
         <RoundBtn icon="shield" label="Safety and settings" onPress={() => nav.push('DatingSettings')} />
       </View>
-      <View style={{ paddingHorizontal: 18, gap: 8 }}>
-        {p.status === 'banned' ? <View style={{ marginTop: 10 }}><LoveBanner tone="danger" icon="lock" text={`Your Find Love profile is suspended${p.banReason ? `: ${p.banReason}` : ''}. Contact support if you think this is a mistake.`} /></View> : null}
-        {p.status === 'paused' ? <View style={{ marginTop: 10 }}><LoveBanner icon="lock" text="Your profile is hidden. Tap to show it again." onPress={() => dating.pause(api, false)} /></View> : null}
-        {p.underReview && p.status === 'active' ? <View style={{ marginTop: 10 }}><LoveBanner icon="shield" text="Your profile is hidden from Discover while our team reviews some reports. You can still chat with your matches." /></View> : null}
-        {p.status === 'active' && !p.visible && !p.underReview ? (
-          <View style={{ marginTop: 10 }}><LoveBanner icon="image" text={p.photos.length ? 'Your photo is being reviewed — others will see you once it’s approved.' : 'Add a photo so others can see you.'} onPress={() => nav.push('DatingProfileEdit')} /></View>
-        ) : null}
-        {boosting ? <BoostBar boost={d.boost.active} onPress={() => nav.push('DatingBoost')} /> : null}
-      </View>
-      <View style={{ paddingHorizontal: 18, paddingTop: 12 }}>
+      {p.status === 'banned' ? <LoveBanner tone="danger" icon="lock" text={`Your Find Love profile is suspended${p.banReason ? `: ${p.banReason}` : ''}. Contact support if you think this is a mistake.`} /> : null}
+      {p.status === 'paused' ? <LoveBanner icon="lock" text="Your profile is hidden. Tap to show it again." onPress={() => dating.pause(api, false)} /> : null}
+      {p.underReview && p.status === 'active' ? <LoveBanner icon="shield" text="Your profile is hidden from Discover while our team reviews some reports. You can still chat with your matches." /> : null}
+      {p.status === 'active' && !p.visible && !p.underReview ? (
+        <LoveBanner icon="image" text={p.photos.length ? 'Your photo is being reviewed — others will see you once it’s approved.' : 'Add a photo so others can see you.'} onPress={() => nav.push('DatingProfileEdit')} />
+      ) : null}
+      {boosting ? <BoostBar boost={d.boost.active} onPress={() => nav.push('DatingBoost')} /> : null}
+    </View>
+  );
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={s.tabsWrap}>
         <LoveTabs value={tab} onChange={setTab} options={[
           { id: 'discover', label: 'Discover' },
           { id: 'likes', label: 'Likes', count: d.likes && d.likes.count ? d.likes.count : 0 },
           { id: 'matches', label: 'Matches', count: matchCount },
-          ...(fullscreen ? [{ id: 'profile', label: 'Profile' }] : []),
+          { id: 'friends', label: 'Friends' },
+          { id: 'profile', label: 'Profile' },
         ]} />
       </View>
       {tab === 'discover' ? (p.underReview
-        ? <ScrollView contentContainerStyle={s.tabPad}><LoveState art="shield" title="Discover is paused for you" body="While our team reviews reports about your profile, you won’t see new people and they won’t see you. Your matches and chats stay open." /></ScrollView>
-        : <DiscoverStack key={stackKey} nav={nav} home={d} onFilters={() => setFiltersOpen(true)} filterCount={activeFilterCount(p.prefs)} />)
-        : tab === 'likes' ? <LikesPane nav={nav} home={d} /> : tab === 'profile' ? <ProfilePane nav={nav} home={d} onFilters={() => setFiltersOpen(true)} /> : <MatchesPane nav={nav} />}
+        ? <ScrollView contentContainerStyle={s.tabPad} showsVerticalScrollIndicator={false}>{top}<LoveState art="shield" title="Discover is paused for you" body="While our team reviews reports about your profile, you won’t see new people and they won’t see you. Your matches and chats stay open." /></ScrollView>
+        : <DiscoverStack key={stackKey} nav={nav} home={d} topBar={top} onFilters={() => setFiltersOpen(true)} filterCount={activeFilterCount(p.prefs)} />)
+        : tab === 'likes' ? <LikesPane nav={nav} home={d} top={top} />
+          : tab === 'friends' ? <FriendsPane nav={nav} top={top} />
+            : tab === 'profile' ? <ProfilePane nav={nav} home={d} top={top} onFilters={() => setFiltersOpen(true)} />
+              : <MatchesPane nav={nav} top={top} />}
       {buying ? <BuyCoinsSheet visible wallet="dating_coins" onClose={() => setBuying(false)} onPurchased={() => datingChanged()} /> : null}
       <FiltersSheet visible={filtersOpen} home={d} onClose={() => setFiltersOpen(false)} onSaved={() => setStackKey((k) => k + 1)} />
     </View>
@@ -188,7 +204,7 @@ function BoostBar({ boost, onPress }) {
 }
 
 // ─── card stack ────────────────────────────────────────────────────────────────────────────────────────────────────
-function DiscoverStack({ nav, home, onFilters, filterCount = 0 }) {
+function DiscoverStack({ nav, home, topBar = null, onFilters, filterCount = 0 }) {
   const api = useApi();
   const toast = useToast();
   const [cards, setCards] = useState(null);
@@ -199,7 +215,7 @@ function DiscoverStack({ nav, home, onFilters, filterCount = 0 }) {
   const plan = home.plan;
   const prices = home.prices;
   const { height: winH } = useWindowDimensions();
-  const cardHeight = Math.max(340, Math.min(540, winH - 475)); // the action buttons stay above the tab bar
+  const cardHeight = Math.max(380, Math.min(640, winH - 430)); // full-screen hub: no tab bar, so the card takes the rest of the screen
   const load = useCallback(async () => {
     try { const r = await dating.discover(api); setCards(r.items); } catch (e) { setCards([]); toast.show(datingError(e), { tone: 'error' }); }
   }, [api.online]); // eslint-disable-line react-hooks/exhaustive-deps -- api is a fresh object each render
@@ -275,9 +291,14 @@ function DiscoverStack({ nav, home, onFilters, filterCount = 0 }) {
   const nextLift = pan.x.interpolate({ inputRange: [-160, 0, 160], outputRange: [0, 16, 0], extrapolate: 'clamp' });
   const openProfile = () => top && nav.push('DatingProfileView', { userId: top.userId, card: top });
   return (
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 120 }} showsVerticalScrollIndicator={false} scrollEnabled>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 4, paddingBottom: 120 }} showsVerticalScrollIndicator={false} scrollEnabled>
+      {topBar}
       {onFilters ? (
-        <View style={hs.filterRow}>
+        <View style={hs.suggestRow}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={hs.suggestEyebrow}>Suggested for you</Text>
+            <Text style={hs.suggestHint}>{`Browse free. After a match, a short ad unlocks ${home.rules.freeMessagesPerAd} messages.`}</Text>
+          </View>
           <PressScale onPress={onFilters} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={filterCount ? `Discovery filters, ${filterCount} active` : 'Discovery filters'} style={hs.filterBtn}>
             <Icon name="filter" size={14} color={love.wine} />
             <Text style={hs.filterText}>{filterCount ? `Filters · ${filterCount}` : 'Filters'}</Text>
@@ -355,7 +376,7 @@ export function FindLoveHubScreen({ params = {} }) {
 }
 
 // Profile tab (full-screen hub only): your photo, the filters, plans, boost, safety and verification.
-function ProfilePane({ nav, home, onFilters }) {
+function ProfilePane({ nav, home, top = null, onFilters }) {
   const p = home.profile;
   const plan = home.plan.plan;
   const rows = [
@@ -367,6 +388,7 @@ function ProfilePane({ nav, home, onFilters }) {
   ];
   return (
     <ScrollView contentContainerStyle={s.tabPad} showsVerticalScrollIndicator={false}>
+      {top}
       <View style={hs.profileCard}>
         <RingAvatar uri={firstPhoto(p)} size={76} ring={3} gap={2} />
         <View style={{ flex: 1, gap: 4 }}>
@@ -391,7 +413,7 @@ function ProfilePane({ nav, home, onFilters }) {
 }
 
 // ─── likes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-function LikesPane({ nav, home }) {
+function LikesPane({ nav, home, top = null }) {
   const api = useApi();
   const toast = useToast();
   const likes = useDatingGet('/dating/likes');
@@ -405,9 +427,10 @@ function LikesPane({ nav, home }) {
       likes.reload();
     } catch (e) { toast.show(datingError(e), { tone: 'error' }); }
   }
-  if (!d) return <View style={s.tabPad}>{likes.error ? <LoveState art="error" title="Likes didn’t load" body={datingError(likes.error)}><LoveButton label="Try again" onPress={likes.reload} /></LoveState> : <Skeleton.Grid />}</View>;
+  if (!d) return <ScrollView contentContainerStyle={s.tabPad}>{top}{likes.error ? <LoveState art="error" title="Likes didn’t load" body={datingError(likes.error)}><LoveButton label="Try again" onPress={likes.reload} /></LoveState> : <Skeleton.Grid />}</ScrollView>;
   return (
     <ScrollView contentContainerStyle={s.tabPad}>
+      {top}
       {!d.unlocked ? (
         d.count ? (
           <FadeInUp style={[s.lockHero, lshadow.md]}>
@@ -483,8 +506,132 @@ function LockedTile({ k }) {
   );
 }
 
+// ─── friends: find a friend by exact @username (method B). No ad, no coins. Opens a normal chat (the username-contact exemption). ───
+// Method A (Discover → "Suggested for you") is the platform's own suggestions. This tab is only for people you already know.
+function FriendsPane({ nav, top = null }) {
+  const api = useApi();
+  const toast = useToast();
+  const openProfile = useOpenProfile();
+  const [text, setText] = useState('');
+  const [res, setRes] = useState({ loading: false, items: [], error: null, term: '' });
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+  const term = String(text || '').trim().replace(/^@+/, '').trim().slice(0, 40);
+  useEffect(() => {
+    if (!term) { setRes({ loading: false, items: [], error: null, term: '' }); return undefined; }
+    if (!api.online) { setRes({ loading: false, items: [], error: 'Sign in to search for friends', term }); return undefined; }
+    const mine = ++seq.current;
+    setRes((x) => ({ ...x, loading: true, term }));
+    const t = setTimeout(() => {
+      api.request('GET', `/people?q=${encodeURIComponent(term)}`)
+        .then((r) => { if (mine === seq.current) setRes({ loading: false, items: (r && r.items) || [], error: null, term }); })
+        .catch((e) => { if (mine === seq.current) setRes({ loading: false, items: [], error: errorMessage(e, 'Search failed'), term }); });
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [term, api.online]);
+  const isExact = (p) => p.matchRank === 0 || (p.handle && p.handle.toLowerCase() === term.toLowerCase());
+  const exact = res.items.filter(isExact);
+  const similar = res.items.filter((p) => !isExact(p));
+
+  async function startChat(p) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await linkByHandle(api, p); // exact @username: the chat skips the free-chat slots (daily cap and blocks still apply)
+      const r = await api.request('POST', '/conversations/dm', { userId: p.id });
+      nav.push('Chat', { id: r.id, to: p.displayName, userId: p.id });
+    } catch (e) {
+      if (e && e.code === 'CHAT_LIMIT_REACHED') return; // the upgrade prompt opens instead of a toast
+      toast.show(errorMessage(e, 'Couldn’t open the chat'), { tone: 'error', icon: 'x' });
+    } finally { setBusy(false); }
+  }
+
+  let results = null;
+  if (!term) {
+    results = <Text style={hs.friendHint}>Type a friend’s username, for example @grace. Their profile opens and you can start a chat with no ad and no coins.</Text>;
+  } else if (res.loading && !res.items.length) {
+    results = <ActivityIndicator style={{ marginTop: 22 }} color={love.rose} />;
+  } else if (res.error) {
+    results = <LoveBanner tone="danger" icon="x" text={res.error} />;
+  } else if (!res.items.length) {
+    results = <LoveState art="hearts" title="No member with that username" body={`Nobody matches “${term}”. Check the spelling. Usernames are not case-sensitive.`} />;
+  } else {
+    results = (
+      <>
+        {exact.map((p) => (
+          <View key={`e${p.id}`} style={hs.friendCard}>
+            <View style={hs.friendHead}>
+              <Avatar uri={p.avatarUrl} size={60} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={hs.friendName} numberOfLines={1}>{p.displayName || 'Believer'}</Text>
+                <Text style={hs.friendHandle} numberOfLines={1}>{p.handle ? `@${p.handle}` : ' '}</Text>
+                {p.church ? <Text style={hs.friendMeta} numberOfLines={1}>{p.church}</Text> : null}
+              </View>
+            </View>
+            <View style={hs.friendActions}>
+              <LoveButton small kind="soft" label="View profile" icon="user" onPress={() => openProfile({ userId: p.id, name: p.displayName, handle: p.handle })} style={{ flex: 1 }} />
+              <LoveButton small label={busy ? 'Opening…' : 'Message'} icon="chat" disabled={busy || !api.online} onPress={() => startChat(p)} style={{ flex: 1 }}
+                accessibilityLabel={`Message ${p.displayName || 'this friend'}, free`} />
+            </View>
+          </View>
+        ))}
+        {similar.length ? <Text style={hs.friendSub}>Similar usernames</Text> : null}
+        {similar.map((p) => (
+          <Pressable key={`p${p.id}`} onPress={() => openProfile({ userId: p.id, name: p.displayName, handle: p.handle })} accessibilityRole="button"
+            accessibilityLabel={`${p.displayName || 'Believer'}, @${p.handle || ''}. View profile`} style={hs.friendRow}>
+            <Avatar uri={p.avatarUrl} size={44} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={hs.friendName} numberOfLines={1}>{p.displayName || 'Believer'}</Text>
+              <Text style={hs.friendHandle} numberOfLines={1}>{p.handle ? `@${p.handle}` : ' '}</Text>
+            </View>
+            <Icon name="chevron-right" size={16} color={love.faint} />
+          </Pressable>
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={s.tabPad} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      {top}
+      <View style={hs.friendPanel}>
+        <View style={hs.friendTop}>
+          <View style={hs.friendIcon}><Icon name="search" size={17} color={love.wine} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={hs.friendTitle}>Find a friend by username</Text>
+            <Text style={hs.friendSubtitle}>For people you already know. Not a dating match.</Text>
+          </View>
+        </View>
+        <View style={hs.freeTag}><Icon name="check" size={12} color={love.positive} strokeWidth={2.6} /><Text style={hs.freeTagText}>Free. No ads and no coins</Text></View>
+        <Text style={hs.friendLabel}>Username</Text>
+        <Input value={text} onChangeText={setText} placeholder="@username" autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={41}
+          accessibilityLabel="Friend’s username" style={{ marginTop: 6 }} />
+      </View>
+      <View style={{ marginTop: 14 }}>{results}</View>
+    </ScrollView>
+  );
+}
+
+// Discover › Find Love (not full screen): a launcher. Tapping it opens the full-screen hub (route FindLoveHub).
+function FindLoveEntry({ nav }) {
+  return (
+    <ScrollView contentContainerStyle={s.tabPad} showsVerticalScrollIndicator={false}>
+      <PressScale onPress={() => nav.push('FindLoveHub')} scaleTo={0.98} style={[s.entry, lshadow.md]} accessibilityRole="button" accessibilityLabel="Open Find Love full screen">
+        <LinearGradient colors={['#422819', '#2D1B10']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <Glow size={260} color={love.roseBright} opacity={0.4} style={{ top: -110, right: -90 }} />
+        <View style={s.entryMedal}><LinearGradient colors={grad.heart} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} /><HeartShape size={22} color="#FFFFFF" /></View>
+        <Text style={s.entryEyebrow}>Find Love</Text>
+        <Text style={s.entryTitle}>Meet believers who share your faith</Text>
+        <Text style={s.entryBody}>Discover, likes, matches and friends in one full-screen space.</Text>
+        <View style={s.entryBtn}><Text style={s.entryBtnText}>Open Find Love</Text><Icon name="chevron-right" size={16} color={love.goldInk} /></View>
+      </PressScale>
+    </ScrollView>
+  );
+}
+
 // ─── matches + requests ────────────────────────────────────────────────────────────────────────────────────────────
-function MatchesPane({ nav }) {
+function MatchesPane({ nav, top = null }) {
   const api = useApi();
   const toast = useToast();
   const matches = useDatingGet('/dating/matches');
@@ -498,12 +645,13 @@ function MatchesPane({ nav }) {
       requests.reload(); matches.reload();
     } catch (e) { toast.show(datingError(e), { tone: 'error' }); }
   }
-  if (!matches.loaded) return <View style={s.tabPad}><Skeleton.List /></View>;
+  if (!matches.loaded) return <ScrollView contentContainerStyle={s.tabPad}>{top}<Skeleton.List /></ScrollView>;
   const fresh = items.filter((m) => !m.lastMessage);
   const talking = items.filter((m) => m.lastMessage);
   const openChat = (m) => nav.push('DatingChat', { conversationId: m.conversationId, name: m.profile.firstName, photo: firstPhoto(m.profile) });
   return (
     <ScrollView contentContainerStyle={s.tabPad}>
+      {top}
       {matches.error && !items.length ? <LoveState art="error" title="Matches didn’t load" body={datingError(matches.error)}><LoveButton label="Try again" onPress={matches.reload} /></LoveState> : null}
       {reqs.length ? <Text style={s.sectionLabel}>Message requests</Text> : null}
       {reqs.map((r) => (
@@ -1115,6 +1263,27 @@ const hs = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: '700', color: love.ink },
   rowSub: { fontSize: 12, color: love.faint, marginTop: 1 },
   filterRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 12 },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  suggestEyebrow: { fontFamily: fonts.serifBold, fontSize: 19, color: love.ink, letterSpacing: -0.2 },
+  suggestHint: { fontSize: 12.5, color: love.muted, marginTop: 2, lineHeight: 17 },
+  // friends (method B): a flat, neutral panel. Method A (suggestions) is the gradient-free "Suggested for you" row above.
+  friendPanel: { padding: 16, borderRadius: 22, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine },
+  friendTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  friendIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: love.blush, alignItems: 'center', justifyContent: 'center' },
+  friendTitle: { fontFamily: fonts.serifBold, fontSize: 18, color: love.ink },
+  friendSubtitle: { fontSize: 12.5, color: love.muted, marginTop: 2 },
+  freeTag: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: love.blush },
+  freeTagText: { fontSize: 12, fontWeight: '800', color: love.positive },
+  friendLabel: { fontSize: 13, fontWeight: '800', color: love.ink, marginTop: 14 },
+  friendHint: { fontSize: 13, color: love.muted, lineHeight: 19, textAlign: 'center', marginTop: 8, paddingHorizontal: 12 },
+  friendSub: { ...type.eyebrow, marginTop: 16, marginBottom: 8 },
+  friendCard: { padding: 16, borderRadius: 22, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine, marginBottom: 10 },
+  friendHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  friendName: { fontFamily: fonts.serifBold, fontSize: 18, color: love.ink },
+  friendHandle: { fontSize: 13, color: love.rose, fontWeight: '700', marginTop: 1 },
+  friendMeta: { fontSize: 12.5, color: love.muted, marginTop: 2 },
+  friendActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine, marginBottom: 8 },
   filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine },
   filterText: { fontSize: 13, fontWeight: '700', color: love.wine },
   interestWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -1122,7 +1291,17 @@ const hs = StyleSheet.create({
 
 const s = StyleSheet.create({
   tabPad: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 110 },
-  loveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 12 },
+  // full-screen hub: the tabs stay pinned; the profile bar and notices scroll away with the pane
+  tabsWrap: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 },
+  hubTop: { gap: 8, paddingBottom: 12 },
+  loveBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 2 },
+  entry: { borderRadius: 30, padding: 24, overflow: 'hidden', alignItems: 'center', marginTop: 8 },
+  entryMedal: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  entryEyebrow: { marginTop: 14, fontSize: 11, fontWeight: '800', letterSpacing: 2.2, color: love.goldBright, textTransform: 'uppercase' },
+  entryTitle: { fontFamily: fonts.serifBold, fontSize: 26, lineHeight: 31, color: love.onDark, textAlign: 'center', marginTop: 6, letterSpacing: -0.4 },
+  entryBody: { fontSize: 14, lineHeight: 20, color: love.onDarkMuted, textAlign: 'center', marginTop: 8 },
+  entryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 20, paddingHorizontal: 20, minHeight: 48, borderRadius: 24, backgroundColor: love.goldBright },
+  entryBtnText: { fontSize: 15, fontWeight: '800', color: love.goldInk },
   // intro
   intro: { borderRadius: 30, padding: 24, alignItems: 'center', overflow: 'hidden' },
   introMedal: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 4 },

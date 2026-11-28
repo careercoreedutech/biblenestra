@@ -15,6 +15,8 @@ import { useToast } from '../components/Toast';
 import { DScreen, DTabs, DCard, DList, DRow, DButton, DInput, DLabel } from '../design/profile/parts';
 import { d, df } from '../design/sanctuary';
 import { Notice, Empty } from '../components/ui';
+import { useMoney, MoneyBar } from '../portfolio/currency'; // PARTNER CURRENCY: display-only conversion
+import { convertMinor } from '../portfolio/currencyMath';
 import {
   usePortfolioMe, usePortfolioDashboard, usePartnerDashboard, usePartnerTools, usePartnerProfile, usePartnerInvitations, usePartnerReport,
   portfolioInvite, applyToPortfolio, createPartnerInvite, revokePartnerInvite, decideApplication, requestPortfolioWithdrawal,
@@ -38,13 +40,14 @@ function Stat({ label, value, sub }) {
 }
 
 function Earnings({ earnings }) {
+  const money = useMoney();
   return (
     <DCard style={s.hero}>
       <Text style={s.eyebrow}>Available to withdraw</Text>
-      <Text style={s.heroValue}>{naira(ngnBalance(earnings, 'withdrawableMinor'))}</Text>
+      <Text style={s.heroValue}>{money.total(earnings, 'withdrawableMinor').text}</Text>
       <View style={s.statRow}>
-        <Stat label="Held" value={naira(ngnBalance(earnings, 'heldMinor'))} sub="waiting for the hold period" />
-        <Stat label="Paid out" value={naira(ngnBalance(earnings, 'paidMinor'))} />
+        <Stat label="Held" value={money.total(earnings, 'heldMinor').text} sub="waiting for the hold period" />
+        <Stat label="Paid out" value={money.total(earnings, 'paidMinor').text} />
       </View>
     </DCard>
   );
@@ -86,11 +89,12 @@ function WithdrawBox({ earnings, minMinor, nav, onDone }) {
 }
 
 function WithdrawalList({ items }) {
+  const money = useMoney();
   if (!items || !items.length) return <Text style={s.muted}>No withdrawals yet.</Text>;
   return (
     <DList>
       {items.map((w) => (
-        <DRow key={w.id} icon="coin" title={naira(w.amountMinor)} subtitle={`${w.status}${w.reference ? ' · ' + w.reference : ''}`} />
+        <DRow key={w.id} icon="coin" title={money.line(w.amountMinor, w.currency)} subtitle={`${w.status}${w.reference ? ' · ' + w.reference : ''}`} />
       ))}
     </DList>
   );
@@ -122,18 +126,27 @@ function ShareBar({ shares, text }) {
 
 /** Simple bars by month (no chart library). `field` is a number on each month. */
 function MonthlyBars({ months, field, title, note }) {
+  const money = useMoney();
   const list = months || [];
-  const max = Math.max(1, ...list.map((m) => Number(m[field] || 0)));
+  // PARTNER CURRENCY: each month's money is converted from its own currencies (the server keeps them apart)
+  const byKey = { revenueMinor: 'revenueByCurrency', commissionMinor: 'commissionByCurrency' }[field];
+  const valueOf = (m) => {
+    if (!byKey || !m[byKey]) return Number(m[field] || 0);
+    let t = 0;
+    for (const [cur, amt] of Object.entries(m[byKey])) { const c = convertMinor(amt, cur, money.display, money.rates); if (c != null) t += c; }
+    return t;
+  };
+  const max = Math.max(1, ...list.map((m) => valueOf(m)));
   return (
     <View style={{ marginTop: 14 }}>
       <Text style={s.cardTitle}>{title}</Text>
       <View style={s.barsRow}>
         {list.map((m) => {
-          const v = Number(m[field] || 0);
+          const v = valueOf(m);
           const h = Math.max(3, Math.round((v / max) * 96));
           return (
             <View key={m.month} style={s.barCol} accessibilityLabel={`${m.month}: ${v}`}>
-              <Text style={s.barValue}>{v ? String(v) : ''}</Text>
+              <Text style={s.barValue}>{v ? String(Math.round(v / 100)) : ''}</Text>
               <View style={[s.bar, { height: h }]} />
               <Text style={s.barLabel}>{m.month.slice(5)}</Text>
             </View>
@@ -145,9 +158,9 @@ function MonthlyBars({ months, field, title, note }) {
   );
 }
 
-function revenueNgn(stats) {
-  const row = ((stats && stats.revenue) || []).find((r) => r.currency === 'NGN');
-  return row ? row.amountMinor : 0;
+/** Revenue rows { currency, amountMinor } as the server keeps them, one per currency */
+function revenueRows(stats) {
+  return (stats && stats.revenue) || [];
 }
 
 // ---------- Portfolio Manager ----------
@@ -185,6 +198,7 @@ function InviteCard({ invites }) {
 }
 
 function PartnerPerformanceCard({ p }) {
+  const money = useMoney();
   const pf = p.performance || {};
   return (
     <DCard style={{ marginBottom: 12 }}>
@@ -199,14 +213,15 @@ function PartnerPerformanceCard({ p }) {
         <Stat label="Memberships" value={String(pf.membershipsCreated || 0)} />
       </View>
       <View style={s.statRow}>
-        <Stat label="Revenue" value={naira(revenueNgn(pf))} sub="subscriptions and creator plans" />
-        <Stat label="Commission" value={naira(p.commissionMinor)} sub={`${naira(p.heldMinor)} pending`} />
+        <Stat label="Revenue" value={money.total(revenueRows(pf), 'amountMinor').text} sub="subscriptions and creator plans" />
+        <Stat label="Commission" value={money.line(p.commissionMinor, 'NGN')} sub={`${money.line(p.heldMinor, 'NGN')} pending`} />
       </View>
     </DCard>
   );
 }
 
 function PortfolioManagerHome({ nav }) {
+  const money = useMoney();
   const dash = usePortfolioDashboard();
   const api = useApi();
   const toast = useToast();
@@ -234,12 +249,13 @@ function PortfolioManagerHome({ nav }) {
   const perf = d0.partners || [];
   const totals = perf.reduce((t, p) => {
     const pf = p.performance || {};
-    return { invited: t.invited + (pf.invited || 0), registrations: t.registrations + (pf.registrations || 0), creators: t.creators + (pf.creatorsRecruited || 0), revenue: t.revenue + revenueNgn(pf) };
-  }, { invited: 0, registrations: 0, creators: 0, revenue: 0 });
+    return { invited: t.invited + (pf.invited || 0), registrations: t.registrations + (pf.registrations || 0), creators: t.creators + (pf.creatorsRecruited || 0), revenue: t.revenue.concat(revenueRows(pf)) };
+  }, { invited: 0, registrations: 0, creators: 0, revenue: [] });
 
   return (
     <>
       <InviteCard invites={d0.invites} />
+      <MoneyBar money={money} />
       <DTabs items={['Overview', 'Partners', 'Invite', 'Applications', 'Withdrawals', 'Statement']} value={tab} onChange={setTab} />
       {tab === 'Overview' ? (
         <>
@@ -254,7 +270,7 @@ function PortfolioManagerHome({ nav }) {
           </View>
           <View style={s.statRow}>
             <Stat label="Registrations" value={String(totals.registrations)} />
-            <Stat label="Network revenue" value={naira(totals.revenue)} sub="subscriptions and creator plans" />
+            <Stat label="Network revenue" value={money.total(totals.revenue, 'amountMinor').text} sub="subscriptions and creator plans" />
           </View>
           <DCard style={{ marginTop: 14 }}>
             <Text style={s.cardTitle}>Your commission</Text>
@@ -320,6 +336,7 @@ function PortfolioManagerHome({ nav }) {
 
 // ---------- Partner Manager ----------
 function NetworkStats({ stats }) {
+  const money = useMoney();
   const c = stats.commissions || {};
   const conv = stats.conversion || {};
   return (
@@ -333,18 +350,18 @@ function NetworkStats({ stats }) {
         <Stat label="Memberships" value={String(stats.membershipsCreated || 0)} sub="created through your network" />
       </View>
       <View style={s.statRow}>
-        <Stat label="Subscription revenue" value={naira(revenueNgn(stats))} sub="memberships and creator plans" />
+        <Stat label="Subscription revenue" value={money.total(revenueRows(stats), 'amountMinor').text} sub="memberships and creator plans" />
         <Stat label="Conversion" value={`${conv.visitToRegistration || 0}%`} sub={`visits to sign-ups · ${conv.inviteToRegistration || 0}% of invitations`} />
       </View>
       <DCard style={{ marginTop: 14 }}>
         <Text style={s.cardTitle}>Commissions</Text>
         <View style={s.statRow}>
-          <Stat label="Earned" value={naira(c.earnedMinor)} />
-          <Stat label="Pending" value={naira(c.pendingMinor)} sub="held" />
+          <Stat label="Earned" value={money.line(c.earnedMinor, 'NGN')} />
+          <Stat label="Pending" value={money.line(c.pendingMinor, 'NGN')} sub="held" />
         </View>
         <View style={s.statRow}>
-          <Stat label="Approved" value={naira(c.approvedMinor)} sub="ready to withdraw" />
-          <Stat label="Paid" value={naira(c.paidMinor)} />
+          <Stat label="Approved" value={money.line(c.approvedMinor, 'NGN')} sub="ready to withdraw" />
+          <Stat label="Paid" value={money.line(c.paidMinor, 'NGN')} />
         </View>
       </DCard>
     </>
@@ -352,6 +369,7 @@ function NetworkStats({ stats }) {
 }
 
 function PartnerManagerHome({ nav }) {
+  const money = useMoney();
   const dash = usePartnerDashboard();
   const api = useApi();
   const [tab, setTab] = useState('Overview');
@@ -361,6 +379,7 @@ function PartnerManagerHome({ nav }) {
   const text = `Read the Bible, pray and chat with believers on BibleNestra. Join me: ${d0.landingUrl}`;
   return (
     <>
+      <MoneyBar money={money} />
       <DTabs items={['Overview', 'Share', 'Commissions', 'Withdrawals', 'Statement']} value={tab} onChange={setTab} />
       {tab === 'Overview' ? (
         <>
@@ -391,7 +410,7 @@ function PartnerManagerHome({ nav }) {
         d0.commissions.length ? (
           <DList>
             {d0.commissions.map((c) => (
-              <DRow key={c.id} icon="coin" title={naira(c.amountMinor)} subtitle={`${c.status} · ${c.kind}${c.status === 'held' ? ' · available ' + new Date(c.availableAt).toLocaleDateString() : ''}`} />
+              <DRow key={c.id} icon="coin" title={money.line(c.amountMinor, c.currency)} subtitle={`${c.status} · ${c.kind}${c.status === 'held' ? ' · available ' + new Date(c.availableAt).toLocaleDateString() : ''}`} />
             ))}
           </DList>
         ) : <Empty title="No commissions yet" body="When someone you referred makes an eligible payment, it appears here." />
@@ -411,6 +430,7 @@ function PartnerManagerHome({ nav }) {
 
 function StatementView() {
   const api = useApi();
+  const money = useMoney();
   const [st, setSt] = useState(null);
   const [err, setErr] = useState(null);
   useEffect(() => {
@@ -427,10 +447,10 @@ function StatementView() {
     <DCard>
       <Text style={s.cardTitle}>Statement for {st.month}</Text>
       {lines.length ? lines.map((l, i) => (
-        <Text key={i} style={s.body}>{roleLabel[l.role] || l.role} · {l.status} · {l.count} · {naira(l.amountMinor)}</Text>
+        <Text key={i} style={s.body}>{roleLabel[l.role] || l.role} · {l.status} · {l.count} · {money.line(l.amountMinor, l.currency)}</Text>
       )) : <Text style={s.muted}>No commissions this month.</Text>}
       {(st.withdrawals || []).map((w, i) => (
-        <Text key={'w' + i} style={s.body}>Withdrawals {w.status} · {w.count} · {naira(w.amountMinor)}</Text>
+        <Text key={'w' + i} style={s.body}>Withdrawals {w.status} · {w.count} · {money.line(w.amountMinor, w.currency)}</Text>
       ))}
       <Text style={[s.muted, { marginTop: 10 }]}>Generated {new Date(st.generatedAt).toLocaleString()}</Text>
     </DCard>
@@ -529,6 +549,7 @@ export function PortfolioToolsScreen() {
 
 // ---------- Partner settings ----------
 export function PortfolioSettingsScreen() {
+  const money = useMoney();
   const nav = useNav();
   const api = useApi();
   const toast = useToast();
@@ -588,7 +609,7 @@ export function PortfolioSettingsScreen() {
         {!r ? <ActivityIndicator style={{ marginTop: 6 }} color={d.plum} /> : (
           <>
             <Text style={s.body}>Invited {r.stats.invited} · registrations {r.stats.registrations} · creators {r.stats.creatorsRecruited} · memberships {r.stats.membershipsCreated}</Text>
-            <Text style={s.body}>Commissions earned {naira(r.stats.commissions.earnedMinor)} · pending {naira(r.stats.commissions.pendingMinor)} · paid {naira(r.stats.commissions.paidMinor)}</Text>
+            <Text style={s.body}>Commissions earned {money.line(r.stats.commissions.earnedMinor, 'NGN')} · pending {money.line(r.stats.commissions.pendingMinor, 'NGN')} · paid {money.line(r.stats.commissions.paidMinor, 'NGN')}</Text>
             <MonthlyBars months={r.monthly} field="commissionMinor" title="Commissions by month" />
           </>
         )}

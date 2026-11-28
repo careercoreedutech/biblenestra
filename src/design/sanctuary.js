@@ -7,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Icon } from '../components/Icons';
 import { useStore } from '../store';
 import { useNav } from '../navigation';
-import { LIGHT_D, DARK_D, isDarkScheme } from './palette'; // APPEARANCE (item 14)
+import { LIGHT_D, DARK_D, isDarkScheme, isDefaultScheme } from './palette'; // APPEARANCE (item 14)
 
 // :root tokens
 export const d = {
@@ -33,7 +33,7 @@ export const d = {
 };
 // APPEARANCE: White swaps the ivory tokens for pure white; Black (dark mode) swaps them for true black
 // (before k/StyleSheet below is created)
-Object.assign(d, LIGHT_D);
+if (!isDefaultScheme()) Object.assign(d, LIGHT_D); // Default theme keeps the original ivory tokens
 if (isDarkScheme()) Object.assign(d, DARK_D);
 
 export const df = {

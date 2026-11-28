@@ -70,7 +70,7 @@ export function ExamplePortrait({ portrait, height = 170 }) {
     <Path d="M66 84 C68 62 84 52 100 52 C118 52 132 62 134 84 C122 72 110 68 100 68 C88 68 76 72 66 84 Z" fill={p.hair} />
   ) : null;
   return (
-    <Svg width="100%" height={height} viewBox="0 0 200 200" preserveAspectRatio="xMidYMin slice" accessibilityIgnoresInvertColors>
+    <Svg width="100%" height={height} viewBox="0 0 200 200" preserveAspectRatio="xMidYMin slice">
       <Defs>
         <SvgLinear id={`${id}bg`} x1="0" y1="0" x2="1" y2="1">
           <Stop offset="0" stopColor={p.bg[0]} /><Stop offset="1" stopColor={p.bg[1]} />

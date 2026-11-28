@@ -95,6 +95,18 @@ export const TRANSLATIONS = [
   { id: 'TGL', api: 'tgl_bib', name: 'Banal na Bibliya (Contemporary)', lang: 'Tagalog', region: 'Asia & Middle East', licence: BIBLICA, attribution: 'Open Tagalog Contemporary Bible © Biblica, Inc. CC BY-SA 4.0.' },
   { id: 'VIE', api: 'vie_1934', name: 'Kinh Thánh 1934', lang: 'Tiếng Việt', region: 'Asia & Middle East', licence: PD, year: 1934 },
   { id: 'TUR', api: 'tur_ytc', name: 'Kutsal Kitap (Turkish WEB)', lang: 'Türkçe', region: 'Asia & Middle East', licence: 'CC BY-ND 4.0', attribution: 'Turkish WEB © 2023–2025 İsmail Serinken and eBible.org. CC BY-ND 4.0.' },
+
+  // ---------- Added in round 5 (licence checked on each source page; see attribution) ----------
+  { id: 'NLD', api: 'nld_', name: 'De Heilige Schrift 1917', lang: 'Nederlands', region: 'European languages', licence: PD, year: 1917 },
+  { id: 'SWE', api: 'swe_wp', name: 'Bibeln 1917', lang: 'Svenska', region: 'European languages', licence: PD, year: 1917 },
+  { id: 'FIN', api: 'fin_wp', name: 'Raamattu 1933/1938', lang: 'Suomi', region: 'European languages', licence: PD, year: 1938 },
+  { id: 'HUN', api: 'hun_wp', name: 'Károli Biblia', lang: 'Magyar', region: 'European languages', licence: PD },
+  { id: 'CES', api: 'ces_bkr', name: 'Bible Kralická 1613', lang: 'Čeština', region: 'European languages', licence: PD, year: 1613 },
+  { id: 'RON', api: 'ron_wp', name: 'Cornilescu Bible', lang: 'Română', region: 'European languages', licence: PD },
+  { id: 'HAT', api: 'hat_pds', name: 'Bib La (Haitian Creole)', lang: 'Kreyòl Ayisyen', region: 'Other languages', licence: PD, year: 1985, attribution: 'Haitian Creole Bible (Bib La, 1985). Public domain: published without copyright notice.' },
+  { id: 'HATBSA', api: 'hat_bsa', name: 'Bib Sen An (Haitian Creole)', lang: 'Kreyòl Ayisyen', region: 'Other languages', licence: 'CC BY-SA 4.0', year: 2023, badge: 'Modern', attribution: 'Haitian Creole Bible (Bib Sen An) © 2017–2023 Ron Smith. CC BY-SA 4.0. Changes are marked where they are made.' },
+  { id: 'HAW', api: 'haw_868', name: 'Baibala Hemolele 1868', lang: 'ʻŌlelo Hawaiʻi', region: 'Other languages', licence: PD, year: 1868 },
+  { id: 'THA', api: 'tha_fbe', name: 'Thai Freedom Bible', lang: 'ไทย', region: 'Other languages', licence: PD },
 ];
 
 // Popular translations that are copyrighted. They are listed so readers know they're coming, but the
@@ -135,7 +147,7 @@ export function translationInfo(id) {
   return TRANSLATIONS.find((t) => t.id === resolveTranslationId(id)) || TRANSLATIONS[0];
 }
 
-export const TRANSLATION_REGIONS = ['English', 'African languages', 'European languages', 'Asia & Middle East'];
+export const TRANSLATION_REGIONS = ['English', 'African languages', 'European languages', 'Asia & Middle East', 'Other languages'];
 
 export const LANGUAGE_COUNT = new Set(TRANSLATIONS.map((t) => t.lang)).size;
 
@@ -147,6 +159,7 @@ const TTS = {
   Latina: 'it-IT', 'العربية': 'ar-SA', 'עברית': 'he-IL', 'فارسی': 'fa-IR', '中文': 'zh-CN', '한국어': 'ko-KR', '日本語': 'ja-JP',
   'हिन्दी': 'hi-IN', 'தமிழ்': 'ta-IN', 'తెలుగు': 'te-IN', 'বাংলা': 'bn-IN', 'اردو': 'ur-PK', Tagalog: 'fil-PH',
   'Tiếng Việt': 'vi-VN', 'Türkçe': 'tr-TR',
+  'Kreyòl Ayisyen': 'fr-FR', Nederlands: 'nl-NL', Svenska: 'sv-SE', Suomi: 'fi-FI', Magyar: 'hu-HU', 'Čeština': 'cs-CZ', 'Română': 'ro-RO', 'ไทย': 'th-TH',
 };
 export function ttsLocale(id) {
   return TTS[translationInfo(id).lang] || 'en-US';

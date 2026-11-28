@@ -777,6 +777,16 @@ export default function JobsScreen({ params = {} }) {
         </View>
       )}
 
+      {/* TRAINING VIDEOS (client round 5): an entry to Watch & Learn, the training library. Not coins. */}
+      <PressScale onPress={() => nav.push('Training')} scaleTo={0.985} accessibilityLabel="Training videos to learn from" style={styles.coinBanner}>
+        <View style={styles.coinBannerIcon}><Icon name="book" size={18} color={colors.goldLight} /></View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.coinBannerTitle}>Training videos</Text>
+          <Text style={styles.coinBannerSub}>Short lessons to help you grow. Unlock with an ad or a fee.</Text>
+        </View>
+        <Icon name="chevron-right" size={15} color={colors.nightMuted} />
+      </PressScale>
+
       {/* Design coin-bid banner: the bid price and the real coin balance; tap to open the wallet */}
       <PressScale onPress={() => nav.push('Profile', { tab: 'Wallet & Gifts' })} scaleTo={0.985} accessibilityLabel="Kingdom coins and job bids" style={styles.coinBanner}>
         <View style={styles.coinBannerIcon}><Icon name="coin" size={18} color={colors.goldLight} /></View>

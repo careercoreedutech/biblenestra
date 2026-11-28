@@ -268,7 +268,8 @@ export function AdsProvider({ children }) {
   // Interstitial chain: AdMob → backup network → house ad. Each step runs only when the one before had no fill.
   const showInterstitial = useCallback((opts = {}) => runExclusive(async () => {
     try {
-      if (premiumRef.current) return { shown: false, premium: true };
+      // evenForPremium: only the 'subscription cancelled' break (client: an ad shows right after cancelling Plus)
+      if (premiumRef.current && !opts.evenForPremium) return { shown: false, premium: true };
       if (!getRules().enabled) return { shown: false, reason: 'off' };
       if (!isAppActive()) return { shown: false, reason: 'background' };
       if (!opts.ignoreCaps) { const why = capReason(); if (why) return { shown: false, reason: why }; }

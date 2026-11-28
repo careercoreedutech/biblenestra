@@ -73,6 +73,7 @@ export const ROUTE_AREAS = [
   [/^\/admin\/api\/blog(\/|$)/, 'blog'],
   [/^\/admin\/api\/library(\/|$)/, 'library'],
   [/^\/admin\/api\/learn(\/|$)/, 'learn'],
+  [/^\/admin\/api\/training(\/|$)/, 'learn'], // TRAINING VIDEOS: the training library is managed with the learning content
   [/^\/admin\/api\/(contests|contest-[a-z-]+)(\/|$)/, 'contests'],
   [/^\/admin\/api\/(opportunities|opportunity-[a-z-]+)(\/|$)/, 'opportunities'],
   [/^\/admin\/api\/(youtube|daily)(\/|$)/, 'media'],

@@ -1708,7 +1708,7 @@ export function SermonStudioScreen() {
             <FadeInUp distance={8} style={[sd.confirmBox, { marginTop: 12 }]}>
               <Text style={[sd.itemTitle, { color: colors.negative }]}>{micError === 'denied' ? 'Microphone access is off' : 'No microphone found'}</Text>
               <Text style={[sd.cardMeta, { marginTop: 4 }]}>{micError === 'denied' ? 'Allow microphone access for BibleNestra in your device settings, then try again.' : 'This device or browser didn’t provide a microphone. Try again on your phone.'}</Text>
-              <SButton small kind="ghost" label="Try again" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={start} /> {micError === 'denied' && Platform.OS !== 'web' ? <SButton small kind="ghost" label="Open Settings" style={{ alignSelf: 'flex-start', marginTop: 10, marginLeft: 8 }} onPress={() => Linking.openSettings()} /> : null}
+              <SButton small kind="ghost" label="Try again" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={start} />{micError === 'denied' && Platform.OS !== 'web' ? <SButton small kind="ghost" label="Open Settings" style={{ alignSelf: 'flex-start', marginTop: 10, marginLeft: 8 }} onPress={() => Linking.openSettings()} /> : null}
             </FadeInUp>
           ) : null}
           <FadeInUp index={1} style={sd.card}>
@@ -2137,12 +2137,12 @@ const LANG_DEPTH = ['Basic', 'Intermediate', 'Advanced'];
 const COMMENTARY = ['All', 'Protestant', 'Catholic', 'Orthodox', 'Off'];
 const READ_SPEEDS = [0.75, 1, 1.25, 1.5];
 
-// APPEARANCE (dev update v1, item 14): Profile › Account › Appearance. Light, Dark or System default (follows the phone).
+// APPEARANCE (dev update v1, item 14; round 5): Profile › Account › Appearance. Default (original colours), White or Black.
 // The choice is saved, then the app reloads so every screen picks up the palette (a production native build asks for a restart).
 const APPEARANCE_CHOICES = [
-  { key: 'light', title: 'White', subtitle: 'Pure white pages', icon: 'sun' },
-  { key: 'dark', title: 'Black', subtitle: 'True black pages, easier on the eyes at night', icon: 'moon' },
-  { key: 'system', title: 'Automatic (follows your phone)', subtitle: 'Switches with your phone’s light or dark setting', icon: 'settings' },
+  { key: 'default', title: 'Default', subtitle: 'The original BibleNestra colours: warm ivory and orange', icon: 'sparkles' },
+  { key: 'light', title: 'White', subtitle: 'Light interface with pure white pages', icon: 'sun' },
+  { key: 'dark', title: 'Black', subtitle: 'Dark interface, easier on the eyes at night', icon: 'moon' },
 ];
 function AppearanceSettings() {
   const toast = useToast();
@@ -2475,6 +2475,8 @@ export function ProfileScreen({ params = {} }) {
             <DRow icon="gift" title="Wallet & gifts" subtitle="Coins, credits, earnings & payouts" onPress={() => setTab('Wallet & Gifts')} />
             <DRow icon="video" title="Creator" subtitle="Your ministry videos and the gifts they receive" onPress={() => setTab('Creator')} />
             <DRow icon="briefcase" title="Jobs" subtitle="Proposals and marketplace activity" onPress={() => setTab('Jobs')} />
+            <DRow icon="star" title="Subscription" subtitle={state.premium ? 'BibleNestra Plus · view, manage or cancel' : 'Free plan · go ad-free with Plus'} onPress={() => nav.push('Plans')} />
+            <DRow icon="sparkles" title="Theme" subtitle="Default, White or Black" onPress={() => setTab('Account')} />
             <DRow icon="book" title="Study" subtitle="Translation, study presets, reading and interests" onPress={() => setTab('Study')} />
             <DRow icon="bell" title="Notifications" subtitle="Daily moments, types and quiet hours" onPress={() => setTab('Notifications')} />
             <DRow icon="lock" title="Privacy" subtitle="Visibility, discovery, chat and your data" onPress={() => setTab('Privacy')} />
@@ -2482,7 +2484,7 @@ export function ProfileScreen({ params = {} }) {
             <DRow icon="user" title="Family & child profiles" subtitle="Guardian controls and child activities" onPress={() => setTab('Family')} />
             <DRow icon="sparkles" title="Scripture pop-ups" subtitle={popSub} onPress={() => nav.push('ScripturePop')} />
             <DRow icon="clock" title="Reminders" subtitle="Personal reminders to read, pray or call" onPress={() => nav.push('Reminders')} />
-            <DRow icon="book" title="My Scripture Journey" subtitle="Everything in one place: goals, reading, streaks" onPress={() => nav.push('Journey')} /> {/* MY SCRIPTURE JOURNEY */}
+            <DRow icon="book" title="My Scripture Journey" subtitle="Everything in one place: goals, reading, streaks" onPress={() => nav.push('Journey')} />{/* MY SCRIPTURE JOURNEY */}
             <PortfolioProfileRows />
           </DList>
 
@@ -2869,7 +2871,7 @@ export function ProfileScreen({ params = {} }) {
           </Group>
           <Group style={{ marginTop: 14 }}>
             <Item title="This device" subtitle={`${Platform.OS === 'web' ? 'Web browser' : Platform.OS === 'ios' ? 'iPhone' : 'Android'} · signed in locally`} right={<Badge label="Active" tint={colors.teal} />} />
-            <Item icon="star" tint={colors.gold} title={state.premium ? 'BibleNestra Plus' : 'Plan · Free'} subtitle={state.premium ? 'Ad-free games · supporter badge · manage your plan' : 'Go ad-free with BibleNestra Plus'} onPress={() => nav.push('Plans')} />
+            <Item icon="star" tint={colors.gold} title={state.premium ? 'Subscription · BibleNestra Plus' : 'Subscription · Free plan'} subtitle={state.premium ? 'View, manage or cancel your subscription' : 'Go ad-free with BibleNestra Plus'} onPress={() => nav.push('Plans')} />
             <Item title="Your interests" subtitle="Topics that shape your For you feed" onPress={() => nav.push('Onboarding', { step: 1 })} />
             <Item title="Redo onboarding" subtitle="Walk through setup again" onPress={() => nav.push('Onboarding', { step: 0 })} />
           </Group>

@@ -94,6 +94,12 @@ const GLYPHS = {
     <Path key="b" d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill={c} />,
   ],
   star: (c, sw, f) => [<Path key="a" d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6z" stroke={c} strokeWidth={sw} strokeLinejoin="round" fill={f ? c : 'none'} />],
+  // ROUND 5: Contest (lucide "trophy")
+  trophy: (c, sw, f) => [
+    <Path key="a" d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16" stroke={c} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />,
+    <Path key="b" d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" stroke={c} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />,
+    <Path key="c" d="M18 2H6v7a6 6 0 0 0 12 0V2z" stroke={c} strokeWidth={sw} strokeLinejoin="round" fill={f ? c : 'none'} />,
+  ],
   bookmark: (c, sw, f) => [<Path key="a" d="M6.5 4.5A1.5 1.5 0 0 1 8 3h8a1.5 1.5 0 0 1 1.5 1.5V21L12 17.2 6.5 21V4.5z" stroke={c} strokeWidth={sw} strokeLinejoin="round" fill={f ? c : 'none'} />],
   highlight: (c, sw) => [
     <Path key="a" d="M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z" stroke={c} strokeWidth={sw} strokeLinejoin="round" />,

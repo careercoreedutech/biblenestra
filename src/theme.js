@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { LIGHT_COLORS, DARK_COLORS, isDarkScheme } from './design/palette'; // APPEARANCE (item 14): palette chosen at boot
+import { LIGHT_COLORS, DARK_COLORS, isDarkScheme, isDefaultScheme } from './design/palette'; // APPEARANCE (item 14): palette chosen at boot
 
 /*
  * BibleNestra design system — "Sanctuary Paper"
@@ -156,7 +156,7 @@ export const colors = {
 };
 // APPEARANCE: White (pure white) replaces the ivory values above; Black (true black) replaces both in dark mode.
 // Set once at boot, see src/design/palette.js.
-Object.assign(colors, LIGHT_COLORS);
+if (!isDefaultScheme()) Object.assign(colors, LIGHT_COLORS); // Default theme keeps the original colours
 if (isDarkScheme()) Object.assign(colors, DARK_COLORS);
 
 export const radius = { xs: 6, sm: 10, md: 14, lg: 18, xl: 24, pill: 999 };

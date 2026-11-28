@@ -267,6 +267,22 @@ window.registerAdminTab('Portfolio & Partners', function(box, ctx){
       h('div', { style: 'margin-top:10px' }, [act('Save membership commission', function(){
         save('portfolio_membership_commission_bps', Math.round(Number(memPct.value) * 100), 'Saved');
       }, 'btn')])]));
+    // PARTNER CURRENCY: the rates the partner dashboards convert with (display only; stored amounts never change).
+    // Blank = use the live rate. The live rate comes from the Fund Me table (refreshed from Exchange Rate API every 6 hours).
+    var fx = await api('GET', '/admin/api/portfolio/fx');
+    var ov = fx.overrides || {};
+    var fxUsd = input(ov.USD ? String(ov.USD) : '', 'blank = live');
+    var fxGbp = input(ov.GBP ? String(ov.GBP) : '', 'blank = live');
+    var fxEur = input(ov.EUR ? String(ov.EUR) : '', 'blank = live');
+    var fxSummary = ['USD', 'GBP', 'EUR'].map(function(k){ var r = (fx.rates || {})[k] || {}; return k + ' ' + (r.ngnPerUnit ? r.ngnPerUnit.toLocaleString() : '?') + ' (' + (r.source || '?') + ')'; }).join(' · ');
+    body.appendChild(card([h('h3', { text: 'Exchange rates (partner dashboards)' }),
+      h('p', { class: 'meta', text: 'NGN per 1 unit. Now in use: ' + fxSummary + (fx.liveUpdatedAt ? '. Live table updated ' + when(fx.liveUpdatedAt) : '') + '.' }),
+      h('p', { class: 'meta', text: 'Partners see converted figures with the rate date. Stored amounts are never changed.' }),
+      h('div', { class: 'row', style: 'gap:10px;flex-wrap:wrap' }, [field('USD (NGN per 1 USD)', fxUsd), field('GBP (NGN per 1 GBP)', fxGbp), field('EUR (NGN per 1 EUR)', fxEur)]),
+      h('div', { style: 'margin-top:10px' }, [act('Save rates', function(){
+        var v = {}; [['USD', fxUsd], ['GBP', fxGbp], ['EUR', fxEur]].forEach(function(p){ var n = Number(p[1].value); v[p[0]] = p[1].value.trim() && n > 0 ? n : null; });
+        save('fx_rates', v, 'Rates saved');
+      }, 'btn')])]));
     // Landing page template: headline, benefit copy and an accent colour from the design palette
     var lt = c.landingTemplate || {};
     var headline = input(lt.headline || '', 'invites you to BibleNestra');

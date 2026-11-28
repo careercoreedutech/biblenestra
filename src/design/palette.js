@@ -1,4 +1,4 @@
-// APPEARANCE (dev update v1, item 14): White / Black / Automatic (follows the phone).
+// APPEARANCE (dev update v1, item 14; round 5): Default (original colours) / White / Black.
 // LEAF MODULE: no imports. theme.js (colors) and sanctuary.js (d) import it while they initialise, and
 // the boot entry (src/boot/Boot.js) sets the resolved scheme before App is required, so every StyleSheet
 // that is created at import time already holds the right palette.
@@ -7,14 +7,18 @@
 // and are overridden here at boot (LIGHT_* first, then DARK_* in dark mode).
 
 export const APPEARANCE_KEY = 'appearance';
-export const APPEARANCE_OPTIONS = ['light', 'dark', 'system'];
-// Automatic: new installs follow the phone. Users who picked nothing keep this default too.
-export const APPEARANCE_DEFAULT = 'system';
+// ROUND 5 (client): three themes. Default = the original BibleNestra colours (warm ivory, no overrides),
+// White = pure white pages, Black = true black pages. Default is what everyone gets until they choose.
+// ('system' was the old default; a stored 'system' now reads as Default, see appearance.js.)
+export const APPEARANCE_OPTIONS = ['default', 'light', 'dark'];
+export const APPEARANCE_DEFAULT = 'default';
 
-let resolved = 'light';
-export function setResolvedScheme(scheme) { resolved = scheme === 'dark' ? 'dark' : 'light'; }
+let resolved = 'default';
+export function setResolvedScheme(scheme) { resolved = scheme === 'dark' ? 'dark' : scheme === 'light' ? 'light' : 'default'; }
 export function resolvedScheme() { return resolved; }
 export function isDarkScheme() { return resolved === 'dark'; }
+/** Default theme: keep the original palette in theme.js / sanctuary.js (skip the White overrides). */
+export function isDefaultScheme() { return resolved === 'default'; }
 
 // Page colours for the two modes (the same keys on both sides).
 export const PAGE_LIGHT = '#FFFFFF';

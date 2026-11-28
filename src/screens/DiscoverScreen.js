@@ -36,6 +36,7 @@ import { Composer } from '../components/chat/Composer'; // CHAT GAPS: …and the
 import { useLiveRooms, LiveGiftLayer, GoLiveRow } from '../components/gifts'; // VIRTUAL GIFTS: live gifting
 import { OpportunitiesEntryCard } from './OpportunitiesScreen'; // OPPORTUNITIES
 import { SegmentToggle, useSwipeTabs, MembershipsCatalog, MyMembershipsRow, PaidChannelsRail } from './MembershipScreens'; // MEMBERSHIPS (brief 8.2, 8.4, 8.5)
+import FeaturedSpaces from '../components/FeaturedSpaces'; // ROUND 5: featured thumbnails
 import { PageHeader, SectionTitle, Grad, Tap, d, df } from '../design/sanctuary'; // DESIGN: Discover header, banner, tiles, section titles
 import { FindLoveTab } from './FindLoveScreens'; // FIND LOVE: replaces the "Coming soon" card (FindLoveSoon stays exported, unused)
 
@@ -400,13 +401,13 @@ export default function DiscoverScreen() {
               <Text style={styles.boldDoorSub}>Message friends & groups</Text>
             </Grad>
           </Tap>
-          <Tap style={styles.boldDoorWrap} onPress={() => nav.push('WatchEarn')} accessibilityRole="button" accessibilityLabel="Watch and earn">
+          <Tap style={styles.boldDoorWrap} onPress={() => nav.push('Training')} accessibilityRole="button" accessibilityLabel="Watch and learn">
             <Grad colors={['#3B2417', '#7A4A12', '#D4A852']} style={styles.boldDoor}>
               <View style={styles.boldDoorRing} />
-              <View style={styles.boldDoorIcon}><Icon name="play" size={20} color="#FFFFFF" fill="solid" /></View>
-              <Text style={styles.boldDoorTitle}>Watch & Earn</Text>
-              <Text style={styles.boldDoorSub}>Earn coins every day</Text>
-              <View style={styles.boldDoorBadge}><Icon name="coin" size={12} color="#3B2417" /><Text style={styles.boldDoorBadgeText}>FREE COINS</Text></View>
+              <View style={styles.boldDoorIcon}><Icon name="book" size={20} color="#FFFFFF" /></View>
+              <Text style={styles.boldDoorTitle}>Watch & Learn</Text>
+              <Text style={styles.boldDoorSub}>Training videos to grow</Text>
+              <View style={styles.boldDoorBadge}><Text style={styles.boldDoorBadgeText}>TRAINING</Text></View>
             </Grad>
           </Tap>
         </View>
@@ -447,6 +448,10 @@ export default function DiscoverScreen() {
             </FadeInUp>
           ))}
         </View>
+
+        {/* ROUND 5 (item 5): image-led featured cards for Companion, Contests, Churches, Audio & Books, Care, Fund Me */}
+        <SectionTitle eyebrow="Featured" title="Spaces to explore" />
+        <FeaturedSpaces style={{ marginBottom: 8 }} />
 
         {/* All spaces: the hub list (design .hub-list). Every space the old quick grid offered is here. */}
         <SectionTitle eyebrow="All spaces" title="Explore BibleNestra" />

@@ -790,6 +790,7 @@ export default function SocialsScreen({ params }) {
         passage: f.passage || null,
         scripture: f.passage ? passageLabel(f.passage) : '',
         quoteBg: f.bg || null,
+        embed: f.embed || null, // POST FROM A LINK: LightFeed plays the provider's embed from item.embed
         likes: f.likes || 0,
         liked: !!f.liked,
         reaction: f.reaction || null,
@@ -839,6 +840,7 @@ export default function SocialsScreen({ params }) {
         videoWidth: v.videoWidth || null,
         videoHeight: v.videoHeight || null,
         poster: v.poster || null,
+        embed: v.embed || null, // POST FROM A LINK: VideoPager plays the provider's embed from item.embed
         videoError: !!v.videoError,
         saved: !!v.saved,
         mine: !!v.mine,

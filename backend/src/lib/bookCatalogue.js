@@ -10,6 +10,8 @@ export const BOOK_SECTIONS = [
   { id: 'church-history', name: 'Church History' },
   { id: 'christian-biography', name: 'Christian Biography' },
   { id: 'bible-commentaries', name: 'Bible Commentaries' },
+  { id: 'bible-study', name: 'Bible Study' }, // round 5
+  { id: 'discipleship', name: 'Discipleship' }, // round 5
   { id: 'theology', name: 'Theology' },
   { id: 'christian-living', name: 'Christian Living' },
   { id: 'devotionals', name: 'Devotionals' },
@@ -48,7 +50,7 @@ export const BOOK_CATALOGUE = [
     id: 'humility-murray', gutenbergId: 57121, featured: false,
     title: 'Humility: The Beauty of Holiness', author: 'Andrew Murray', translator: null,
     description: 'Short chapters on humility as the root of every Christian grace.',
-    sections: ['christian-living', 'spiritual-growth'], licence: PD,
+    sections: ['christian-living', 'spiritual-growth', 'discipleship'], licence: PD,
   },
   {
     id: 'saints-everlasting-rest', gutenbergId: 58135, featured: false,
@@ -60,7 +62,7 @@ export const BOOK_CATALOGUE = [
     id: 'around-the-wicket-gate', gutenbergId: 60669, featured: false,
     title: 'Around the Wicket Gate', author: 'C. H. Spurgeon', translator: null,
     description: 'Spurgeon’s short, plain-spoken counsel for those who are beginning the Christian life.',
-    sections: ['devotionals', 'christian-living'], licence: PD,
+    sections: ['devotionals', 'christian-living', 'discipleship'], licence: PD,
   },
   {
     id: 'power-through-prayer', gutenbergId: 65115, featured: false,
@@ -84,7 +86,7 @@ export const BOOK_CATALOGUE = [
     id: 'holy-in-christ', gutenbergId: 26990, featured: false,
     title: 'Holy in Christ', author: 'Andrew Murray', translator: null,
     description: 'Murray on living in Christ and being made holy through union with him.',
-    sections: ['spiritual-growth', 'christian-living'], licence: PD,
+    sections: ['spiritual-growth', 'christian-living', 'discipleship'], licence: PD,
   },
   {
     id: 'purpose-in-prayer', gutenbergId: 66112, featured: false,
@@ -141,12 +143,32 @@ export const BOOK_CATALOGUE = [
     id: 'romans-practical-exposition-gore', gutenbergId: 32673, featured: false,
     title: 'St. Paul’s Epistle to the Romans: A Practical Exposition (Vol. I)', author: 'Charles Gore', translator: null,
     description: 'Charles Gore’s practical exposition of Paul’s letter to the Romans, chapter by chapter, for reading and prayer.',
-    sections: ['bible-commentaries'], licence: PD,
+    sections: ['bible-commentaries', 'bible-study'], licence: PD,
   },
   {
     id: 'romans-expositors-bible-moule', gutenbergId: 48858, featured: false,
     title: 'The Epistle of St Paul to the Romans (The Expositor’s Bible)', author: 'H. C. G. Moule', translator: null,
     description: 'Bishop Moule’s expository commentary on Romans, from The Expositor’s Bible series.',
-    sections: ['bible-commentaries'], licence: PD,
+    sections: ['bible-commentaries', 'bible-study'], licence: PD,
+  },
+  // Added in round 5. Gutenberg numbers and titles were read from each text's own header (Title, Author, Translator lines)
+  // on the Project Gutenberg mirror (gutenberg.pglaf.org) on 2026-11-28. Bounds died in 1913; Francis de Sales died in 1622.
+  {
+    id: 'reality-of-prayer', gutenbergId: 73032, featured: false,
+    title: 'The Reality of Prayer', author: 'E. M. Bounds', translator: null,
+    description: 'E. M. Bounds on the reality and power of prayer in the life of the believer.',
+    sections: ['prayer-books', 'spiritual-growth'], licence: PD,
+  },
+  {
+    id: 'prayer-and-praying-men', gutenbergId: 70657, featured: false,
+    title: 'Prayer and Praying Men', author: 'E. M. Bounds', translator: null,
+    description: 'E. M. Bounds on the lives of men who prayed, and what their praying accomplished.',
+    sections: ['prayer-books', 'discipleship'], licence: PD,
+  },
+  {
+    id: 'maxims-francis-de-sales', gutenbergId: 73661, featured: false,
+    title: 'Maxims and Counsels of St. Francis de Sales', author: 'Francis de Sales', translator: 'Ella McMahon',
+    description: 'Short counsels from St Francis de Sales, the Bishop of Geneva, one for each day of the year.',
+    sections: ['devotionals', 'spiritual-growth'], licence: PD,
   },
 ];

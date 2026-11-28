@@ -24,7 +24,10 @@ export function usePlansLaunchGate({ ready, onboarded, signedIn, premium }) {
   const [decision, setDecision] = useState(null);
   useEffect(() => {
     if (decision !== null || !ready) return undefined;
-    if (!onboarded || !signedIn || premium || shownThisLaunch) { setDecision(false); return undefined; }
+    // ROUND 5: a brand-new user sees the page right after registering, so wait (undecided) until onboarding is
+    // finished and the account is signed in, instead of skipping this launch.
+    if (!onboarded || !signedIn) return undefined;
+    if (premium || shownThisLaunch) { setDecision(false); return undefined; }
     let alive = true;
     (async () => {
       await waitAdsConfig(1500); // the admin's switch and frequency must be known before deciding (cache or network)

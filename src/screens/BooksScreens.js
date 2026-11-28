@@ -60,7 +60,7 @@ export function BooksScreen() {
       .catch(() => setAudio([]));
   }, [lib.online]);
   return (
-    <DScreen back onBack={() => nav.pop()} title="Books" subtitle="Public-domain Christian classics and audio books">
+    <DScreen back onBack={() => nav.pop()} title="Christian Books Library" subtitle="Free public-domain books to read now, by category">
       <DInput value={query} onChangeText={setQuery} placeholder="Search books or authors" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 12 }}>
         <Chip label="All" on={!section} onPress={() => setSection(null)} />

@@ -9,7 +9,12 @@ import { BOOK_SECTIONS, BOOK_CATALOGUE } from './bookCatalogue.js';
 
 export { BOOK_SECTIONS, BOOK_CATALOGUE };
 
-const GUTENBERG_TEXT_URL = (n) => `https://www.gutenberg.org/cache/epub/${n}/pg${n}.txt`;
+// Project Gutenberg texts. The official site is tried first; the Gutenberg Literary Archive Foundation mirror (the same
+// files) is the fallback when the site is down.
+const GUTENBERG_MIRRORS = [
+  (n) => `https://www.gutenberg.org/cache/epub/${n}/pg${n}.txt`,
+  (n) => `https://gutenberg.pglaf.org/cache/epub/${n}/pg${n}.txt`,
+];
 const START_RE = /\*\*\*\s*START OF (?:THIS|THE) PROJECT GUTENBERG EBOOK[^\n]*\*\*\*/i;
 const END_RE = /\*\*\*\s*END OF (?:THIS|THE) PROJECT GUTENBERG EBOOK[^\n]*\*\*\*/i;
 const HEADING_RE = /^(?:CHAPTER|Chapter|BOOK|Book|PART|Part|SECTION|Section)\s+[0-9IVXLCDMivxlcdm]+\b.{0,100}$/;
@@ -104,6 +109,12 @@ export function searchBookText(chapters, query, limit = 60) {
   return hits;
 }
 
+// R2 objects have text(); the local dev bucket only exposes the bytes in body.
+async function bodyText(obj) {
+  if (typeof obj.text === 'function') return obj.text();
+  return new TextDecoder().decode(obj.body);
+}
+
 /**
  * Returns the cleaned, chaptered text for a book. Reads the R2 cache first; on a miss fetches Gutenberg once.
  * Throws a readable Error when the source cannot be reached (the route turns it into a 503).
@@ -112,12 +123,20 @@ export async function loadBookText(env, book) {
   const key = `books/${book.gutenbergId}.json`;
   if (env.MEDIA) {
     const cached = await env.MEDIA.get(key).catch(() => null);
-    if (cached) return JSON.parse(await cached.text());
+    if (cached) return JSON.parse(await bodyText(cached));
   }
   const fetcher = (env && env.__fetch) || fetch;
-  const res = await fetcher(GUTENBERG_TEXT_URL(book.gutenbergId), { headers: { 'User-Agent': 'BibleNestraBot/1.0 (books reader)' }, redirect: 'follow' });
-  if (!res.ok) throw new Error(`The book source is unavailable right now (${res.status})`);
-  const cleaned = stripGutenberg(await res.text());
+  let raw = null;
+  let lastStatus = 0;
+  for (const url of GUTENBERG_MIRRORS) {
+    try {
+      const res = await fetcher(url(book.gutenbergId), { headers: { 'User-Agent': 'BibleNestraBot/1.0 (books reader)' }, redirect: 'follow' });
+      if (res.ok) { raw = await res.text(); break; }
+      lastStatus = res.status;
+    } catch (e) { lastStatus = 0; }
+  }
+  if (raw === null) throw new Error(`The book source is unavailable right now${lastStatus ? ` (${lastStatus})` : ''}`);
+  const cleaned = stripGutenberg(raw);
   if (cleaned.length < 2000) throw new Error('The book text could not be read');
   const doc = { id: book.id, gutenbergId: book.gutenbergId, chapters: splitChapters(cleaned), fetchedAt: new Date().toISOString() };
   if (env.MEDIA) await env.MEDIA.put(key, JSON.stringify(doc), { httpMetadata: { contentType: 'application/json' } }).catch(() => {});

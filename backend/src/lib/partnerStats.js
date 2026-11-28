@@ -70,19 +70,23 @@ export async function monthlySeries(env, partnerId, now = new Date()) {
       WHERE partner_id = $1 AND created_at >= $2 GROUP BY 1`, [partnerId, start]),
     q(env, `SELECT to_char(date_trunc('month', m.created_at), 'YYYY-MM') AS m, count(*)::int AS n FROM memberships m
       JOIN partner_attributions a ON a.user_id = m.owner_id WHERE a.partner_id = $1 AND m.created_at >= $2 GROUP BY 1`, [partnerId, start]),
-    q(env, `SELECT to_char(date_trunc('month', COALESCE(p.paid_at, p.created_at)), 'YYYY-MM') AS m, COALESCE(sum(p.amount_minor), 0)::bigint AS amount
+    q(env, `SELECT to_char(date_trunc('month', COALESCE(p.paid_at, p.created_at)), 'YYYY-MM') AS m, p.currency AS cur, COALESCE(sum(p.amount_minor), 0)::bigint AS amount
       FROM paystack_payments p JOIN partner_attributions a ON a.user_id = p.user_id
-      WHERE a.partner_id = $1 AND p.status = 'success' AND NOT p.test AND p.kind IN ('membership', 'creator_plan') AND p.created_at >= $2 GROUP BY 1`, [partnerId, start]),
-    q(env, `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS m, COALESCE(sum(amount_minor), 0)::bigint AS amount FROM portfolio_commissions
-      WHERE recipient_id = $1 AND role IN ('partner', 'membership') AND status <> 'reversed' AND created_at >= $2 GROUP BY 1`, [partnerId, start]),
+      WHERE a.partner_id = $1 AND p.status = 'success' AND NOT p.test AND p.kind IN ('membership', 'creator_plan') AND p.created_at >= $2 GROUP BY 1, 2`, [partnerId, start]),
+    q(env, `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS m, currency AS cur, COALESCE(sum(amount_minor), 0)::bigint AS amount FROM portfolio_commissions
+      WHERE recipient_id = $1 AND role IN ('partner', 'membership') AND status <> 'reversed' AND created_at >= $2 GROUP BY 1, 2`, [partnerId, start]),
   ]);
   const pick = (rows, key) => Object.fromEntries(rows.map((r) => [r.m, num(r[key])]));
-  const R = pick(reg, 'n'); const M = pick(mem, 'n'); const V = pick(rev, 'amount'); const C = pick(com, 'amount');
+  // PARTNER CURRENCY: money is kept per currency (rows are never summed across currencies)
+  const byCur = (rows) => rows.reduce((acc, r) => { (acc[r.m] = acc[r.m] || {})[r.cur || 'NGN'] = num(r.amount); return acc; }, {});
+  const R = pick(reg, 'n'); const M = pick(mem, 'n'); const V = byCur(rev); const C = byCur(com);
   const months = [];
   for (let i = 11; i >= 0; i--) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
     const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-    months.push({ month: key, registrations: R[key] || 0, memberships: M[key] || 0, revenueMinor: V[key] || 0, commissionMinor: C[key] || 0 });
+    // revenueMinor / commissionMinor stay as the NGN amounts (the figures the app already shows); the rest is per currency
+    months.push({ month: key, registrations: R[key] || 0, memberships: M[key] || 0, revenueMinor: (V[key] || {}).NGN || 0, commissionMinor: (C[key] || {}).NGN || 0,
+      revenueByCurrency: V[key] || {}, commissionByCurrency: C[key] || {} });
   }
   return months;
 }

@@ -4,12 +4,15 @@
 // Tapping a book or Continue opens the reader (BibleScreen) pushed on top of this screen.
 import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useStore } from '../store';
 import { useNav } from '../navigation';
 import { BOOKS } from '../data/bible';
 import { resolveTranslationId, translationInfo } from '../bible/catalog';
+import AllTranslationsSheet from '../bible/AllTranslationsSheet'; // ALL: every translation, grouped by language (round 5)
+import { AnimatedModal } from '../components/Motion';
 import { showBookListAd } from '../ads/breaks'; // 66 BOOKS AD: one interstitial the first time, then subject to the caps
 import { d, df, k, gradients, Grad, Tap, Eyebrow, PageHeader, IconButton, SectionTitle } from '../design/sanctuary';
 import { colors } from '../theme';
@@ -26,6 +29,8 @@ export default function BibleHomeScreen() {
   const nav = useNav();
   const toast = useToast();
   const [testament, setTestament] = useState('OT');
+  const [allOpen, setAllOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef(null);
   const browseY = useRef(0);
 
@@ -64,6 +69,7 @@ export default function BibleHomeScreen() {
     { key: 'exegesis', label: 'Exegesis', icon: 'sparkles', onPress: () => nav.push('Exegesis', { bookId: lp.bookId, chapter: lp.chapter }) },
     { key: 'search', label: 'Search', icon: 'search', onPress: () => nav.push('Search', {}) },
     { key: 'beyond', label: 'Beyond the 66', icon: 'book', onPress: () => nav.push('ExtraBooks') },
+    { key: 'christian-books', label: 'Christian Books', icon: 'book', onPress: () => nav.push('Books') }, // Christian Books Library (round 5)
     { key: 'saved', label: 'Saved & Library', icon: 'bookmark', onPress: () => nav.push('Library', {}) },
     { key: 'audio', label: 'Audio', icon: 'headphones', onPress: () => nav.push('MediaLibrary', {}) },
     { key: 'journey', label: 'Scripture Journey', icon: 'compass', onPress: () => nav.push('Journey') },
@@ -111,6 +117,9 @@ export default function BibleHomeScreen() {
               </Tap>
             );
           })}
+          <Tap onPress={() => setAllOpen(true)} style={[s.chip, s.chipAll]} accessibilityRole="button" accessibilityLabel="Show all translations" testID="bible-chip-all">
+            <Text style={s.chipText}>ALL</Text>
+          </Tap>
           <Tap onPress={() => nav.push('Bible', { bookId: lp.bookId, chapter: lp.chapter, compare: true })} style={s.chip} accessibilityLabel="Compare translations">
             <Icon name="plus" size={14} color={d.muted} />
             <Text style={s.chipText}>Compare</Text>
@@ -159,6 +168,13 @@ export default function BibleHomeScreen() {
         </View>
 
       </ScrollView>
+
+      {/* ALL: every translation in the catalogue, grouped by language */}
+      <AnimatedModal visible={allOpen} onRequestClose={() => setAllOpen(false)} full>
+        <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+          <AllTranslationsSheet active={current} onPick={(id) => { setTranslation(id); setAllOpen(false); }} onClose={() => setAllOpen(false)} />
+        </View>
+      </AnimatedModal>
     </View>
   );
 }
@@ -178,6 +194,7 @@ const s = StyleSheet.create({
   chipRow: { flexDirection: 'row', gap: 7, paddingTop: 14, paddingBottom: 2 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 10, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper },
   chipOn: { backgroundColor: d.plum, borderColor: d.plum },
+  chipAll: { borderStyle: 'dashed' },
   chipText: { fontFamily: df.sansBold, fontSize: 11, color: d.muted },
   chipTextOn: { color: '#FFFFFF' },
   segment: { flexDirection: 'row', backgroundColor: colors.raised, padding: 4, borderRadius: 13 },

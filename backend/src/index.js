@@ -56,7 +56,8 @@ import exegesis from './routes/exegesis.js'; // EXEGESIS: POST /study/exegesis (
 import { care, adminCare } from './routes/care.js'; // CARE NETWORK: Talk to a Priest (verified directory) + Talk to an Apostle
 import { broadcastsApp, adminBroadcasts } from './routes/broadcasts.js'; // BROADCASTS: admin broadcasts to all inboxes / to Socials
 import { referrals, referralsPublic, adminReferrals } from './routes/referrals.js'; // CHAT LIMITS: invite links, free-chat counter, paywall frequency guard
-import { learnApp, adminLearn } from './routes/learn.js'; // LEARN CMS: courses + devotionals (excerpt in app, full post on the blog)
+import { learnApp, adminLearn } from './routes/learn.js';
+import { trainingApp, adminTraining } from './routes/training.js'; // TRAINING VIDEOS: /training/videos (signed in) + /admin/api/training (admin) // LEARN CMS: courses + devotionals (excerpt in app, full post on the blog)
 import companion from './routes/companion.js'; // SCRIPTURE COMPANION: /companion/safety, /companion/verses, /companion/compose (signed in)
 import { adminCompanion } from './routes/companion.js'; // COMPANION MEANING SEARCH: /admin/api/companion/vectors (admin only)
 import { companionVectorsCron } from './lib/companionSemantic.js'; // COMPANION MEANING SEARCH: cron builds missing verse vectors
@@ -229,6 +230,8 @@ export function createApp() {
   app.route('/', adminCare); // CARE NETWORK: /admin/api/care/* priests verification + apostle settings (admin only)
   app.route('/', learnApp); // LEARN CMS: /learn/* courses, lessons, devotionals + my progress (signed in)
   app.route('/', adminLearn); // LEARN CMS: /admin/api/learn/* (admin only)
+  app.route('/', trainingApp); // TRAINING VIDEOS: /training/videos, /training/videos/:id, unlock-ad, unlock-fee
+  app.route('/', adminTraining); // TRAINING VIDEOS: /admin/api/training/videos (admin only)
   app.route('/', referrals); // CHAT LIMITS: /me/invite, /me/referral, /chat/allowance, /paywall/*
   app.route('/', adminReferrals); // CHAT LIMITS: PUT /admin/api/users/:id/premium (admin only)
   app.route('/', chatGaps); // CHAT GAPS: GET/DELETE /conversations/:id/bans (group admins)

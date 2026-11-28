@@ -88,6 +88,7 @@ import { GiftStoreScreen, GiftHistoryScreen, GiftEarningsScreen } from './src/sc
 import { PortfolioHomeScreen, PortfolioApplyScreen, PortfolioToolsScreen, PortfolioSettingsScreen } from './src/screens/PortfolioScreens'; // PORTFOLIO & PARTNER MANAGERS: dashboards, Apply, tools, settings
 import { UserSearchScreen } from './src/screens/UserSearchScreen'; // USER SEARCH: find members by username
 import WatchEarnScreen from './src/screens/WatchEarnScreen'; // WATCH & EARN: full-screen rewarded-ad page (Kingdom Coins)
+import { TrainingLibraryScreen, TrainingVideoScreen } from './src/screens/TrainingScreens'; // TRAINING VIDEOS: Watch & Learn library + video page
 import { useDailyMoments } from './src/notifications/daily'; // NOTIFICATIONS: daily moments (local, user's time zone)
 import { useDeepLinks } from './src/notifications/deepLinks'; // NOTIFICATIONS + WIDGETS: biblenestra:// deep links
 import { useGroupInviteLinks } from './src/notifications/deepLinks'; // CHAT GAPS: biblenestra://join/<code> → Join with a link
@@ -172,6 +173,8 @@ ROUTES.CreatorWithdraw = CreatorWithdrawScreen; // CREATOR PLANS: creator withdr
 ROUTES.MembershipHub = MembershipHubScreen; // MEMBERSHIP HUB: pushed full-screen (Explore / My Memberships / Create / Manage); the tab bar is hidden while it is open
 Object.assign(ROUTES, { Journey: JourneyHomeScreen, JourneySetup: JourneySetupScreen, JourneyGroups: JourneyGroupsScreen, JourneyGroup: JourneyGroupScreen }); // MY SCRIPTURE JOURNEY
 ROUTES.WatchEarn = WatchEarnScreen; // WATCH & EARN
+ROUTES.Training = TrainingLibraryScreen; // TRAINING VIDEOS: Watch & Learn library
+ROUTES.TrainingVideo = TrainingVideoScreen; // TRAINING VIDEOS: one video (params: id)
 
 // Gentle enter animation: pushed screens slide in from the right, tab switches cross-fade up.
 function Transition({ kind, children, skip }) {

@@ -19,7 +19,7 @@ import { GiftSheet } from '../components/gifts';
 import { SupportCard } from './GiftScreens';
 import { SUPPORT_CONTEXT, SUPPORT_RECIPIENT } from '../api/gifts';
 import { useStore } from '../store';
-import { DScreen, DList } from '../design/profile/parts';
+import { DScreen, DList, DRow } from '../design/profile/parts';
 import { Grad, Tap, d as D, df as DF, SectionTitle as DSection } from '../design/sanctuary';
 
 const GROUPS = [
@@ -217,6 +217,12 @@ export function WalletScreen({ params = {} }) {
             <Text style={[wd.txAmt, c.amount > 0 && { color: '#2E7D5B' }]}>{`${c.amount > 0 ? '+' : '−'} ${Math.abs(c.amount)} coins`}</Text>
           </View>
         )) : <Text style={wd.empty}>No reward activity yet. Play today’s Bible games to earn coins.</Text>}
+      </DList>
+
+      {/* WATCH & EARN (client round 5): the coin-ad page is reached from the Wallet only. Training lives in Watch & Learn. */}
+      <DSection eyebrow="Free coins" title="Watch & Earn" />
+      <DList>
+        <DRow icon="play" title="Watch & Earn" subtitle="Watch short rewarded ads to earn Kingdom Coins" onPress={() => nav.push('WatchEarn')} accessibilityLabel="Watch and earn Kingdom Coins" />
       </DList>
 
       {!loaded ? <ActivityIndicator style={{ marginTop: 24 }} color={colors.primary} /> : null}

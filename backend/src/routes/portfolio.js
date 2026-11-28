@@ -34,6 +34,7 @@ import {
 } from '../lib/partnerStats.js';
 import { setConfig } from '../lib/wallet.js';
 import { partnerLandingPage, recruitmentPage, notFoundPage } from '../lib/portfolioPages.js';
+import { fxPayload, fxOverridesFromBody, checkFxOverrides } from '../lib/portfolioFx.js'; // PARTNER CURRENCY: display-only rates
 import { PORTFOLIO_ADMIN_SCRIPT } from '../lib/portfolioAdminPage.js';
 
 registerAdminScript(PORTFOLIO_ADMIN_SCRIPT); // "Portfolio & Partners" tab of the /admin dashboard
@@ -121,6 +122,9 @@ portfolioPublic.get('/portfolio/invites/:code', async (c) => {
 export const portfolio = new Hono();
 
 portfolio.get('/portfolio/me', async (c) => c.json(await meSummary(c.env, c.get('user'), origin(c))));
+
+// PARTNER CURRENCY: the rates the dashboards convert with (display only; stored amounts never change)
+portfolio.get('/portfolio/fx', async (c) => c.json(await fxPayload(c.env)));
 
 portfolio.post('/portfolio/apply', async (c) => {
   const b = await body(c);
@@ -280,7 +284,7 @@ adminPortfolio.use('/admin/api/portfolio/*', requireAdmin);
 
 const ADMIN_KEYS = ['portfolio_partner_bps', 'portfolio_pm_bps', 'portfolio_hold_days', 'portfolio_min_withdrawal_minor', 'portfolio_eligible_kinds',
   'portfolio_pm_auto_approve', 'portfolio_partner_auto_approve', 'portfolio_pm_partner_limit', 'portfolio_pm_invite_limit',
-  'portfolio_membership_commission_bps', 'portfolio_landing_template'];
+  'portfolio_membership_commission_bps', 'portfolio_landing_template', 'fx_rates'];
 
 adminPortfolio.get('/admin/api/portfolio/overview', async (c) => c.json(await overview(c.env)));
 
@@ -289,10 +293,17 @@ adminPortfolio.get('/admin/api/portfolio/config', async (c) => {
   return c.json({ ...cfg, raw: undefined, keys: ADMIN_KEYS });
 });
 
+// PARTNER CURRENCY: the rate table as the admin sees it (override, live table and its date)
+adminPortfolio.get('/admin/api/portfolio/fx', async (c) => c.json(await fxPayload(c.env)));
+
 adminPortfolio.put('/admin/api/portfolio/config', async (c) => {
   const admin = c.get('user');
   const b = await body(c);
   if (!ADMIN_KEYS.includes(b.key)) throw bad('Unknown setting', 'BAD_CONFIG');
+  if (b.key === 'fx_rates') {
+    if (!checkFxOverrides(b.value)) throw bad('Rates must be positive numbers for USD, GBP or EUR (NGN per 1 unit)', 'BAD_CONFIG');
+    b.value = fxOverridesFromBody(b.value);
+  }
   await setConfig(c.env, b.key, b.value, admin.id);
   await audit(c.env, admin, 'portfolio.config', 'portfolio', b.key, { value: b.value });
   return c.json(await portfolioConfig(c.env));

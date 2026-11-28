@@ -23,6 +23,7 @@ import { activateSubscription, subscriptionOf, hasAccess, formatPrice, ensureCon
 import { applyCreationFee, creationFeeEnabled } from './membershipFees.js'; // MEMBERSHIP CREATION FEE (Development Update v1, item 4.2)
 import { recordPaymentCommissions, reversePaymentCommissions } from './portfolio.js'; // PORTFOLIO: partner and Portfolio Manager commissions on eligible payments
 import { applyCreatorPlanPayment, sweepCreatorPlans, quoteFor } from './creatorPlans.js';
+import { grantTrainingUnlock, assertFeeCheckout } from './training.js'; // TRAINING VIDEOS: fee unlocks (kind 'training')
 
 registerConfig('paystack_in_app', true, (v) => typeof v === 'boolean');
 
@@ -182,6 +183,16 @@ export async function startPlusCheckout(env, user, { planId, email, origin }) {
 }
 
 // ─── 2. settle (return page, status poll, webhook, renewal) ───────────────────────────────────────────────────────────
+/** TRAINING VIDEOS: a Paystack checkout that unlocks one training video (kind 'training', target = the video id). */
+export async function startTrainingCheckout(env, user, { video, unlockSource = null, email, origin }) {
+  assertFeeCheckout(video, unlockSource);
+  await assertCanPay(env, video.currency);
+  const mail = await billingEmail(env, user, email);
+  const co = await openCheckout(env, { user, kind: 'training', targetId: video.id, amountMinor: video.feeMinor, currency: video.currency, email: mail, origin,
+    payload: { title: `Training · ${video.title}`, videoId: video.id } });
+  return { checkout: { reference: co.reference, url: co.url }, payment: co.payment };
+}
+
 function gatewayOf(raw = {}) {
   return { gatewayId: raw.id != null ? String(raw.id) : null, paidAt: raw.paid_at || raw.paidAt || raw.transaction_date || null, gatewayFeesMinor: raw.fees != null ? Number(raw.fees) : null };
 }
@@ -320,6 +331,9 @@ async function grant(env, p, { authId, raw }) {
     const plan = await one(env, 'SELECT * FROM plus_plans WHERE id = $1', [p.target_id]);
     if (!plan) throw new ApiError(404, 'PLAN_NOT_FOUND', 'This Plus plan no longer exists');
     return activatePlus(env, { userId: p.user_id, plan, provider: 'paystack', test: !!p.test, authId, amountMinor: Number(p.amount_minor), currency: p.currency, renewalOf: renewal ? p.subscription_id : null, paymentRef: p.reference });
+  }
+  if (p.kind === 'training') { // TRAINING VIDEOS: a fee unlock. The grant is idempotent (one row per user and video).
+    return grantTrainingUnlock(env, { userId: p.user_id, videoId: p.target_id, ref: p.reference });
   }
   throw new ApiError(400, 'BAD_KIND', 'Unknown payment kind');
 }

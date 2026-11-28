@@ -16,6 +16,7 @@ import { paystackMessage, paystackError } from '../billing/paystack';
 import { useApi } from '../api/auth';
 import { useSync } from '../api/sync';
 import { useNav } from '../navigation';
+import { useAds } from '../ads/Ads';
 import { d, df, k, Grad, Tap, PageHeader } from '../design/sanctuary';
 
 const BENEFITS = [
@@ -96,9 +97,25 @@ function PlansContent({ gate, onDone }) {
     }
   };
 
+  // ROUND 5 (client item 8): view, manage and cancel. Cancelling runs first; only after the server confirms it does
+  // an ad play (the free-user experience starts), and the ad never blocks or replaces the cancellation.
+  const ads = useAds();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const onCancel = async () => {
-    try { await cancelPlus(api); plus.reload(); toast.show('Renewal turned off — you keep Plus until the end of this period', { icon: 'check' }); }
-    catch (e) { toast.show(paystackError(e, 'Couldn’t cancel'), { tone: 'error' }); }
+    if (cancelling) return;
+    setCancelling(true);
+    try {
+      await cancelPlus(api);
+      plus.reload();
+      setConfirmCancel(false);
+      toast.show('Subscription cancelled. You keep Plus until the end of this period.', { icon: 'check' });
+      try { await ads.showInterstitial({ surface: 'other', placement: 'subscription_cancel', ignoreCaps: true, evenForPremium: true, loadTimeoutMs: 8000 }); } catch (e) { /* no ad: fine */ }
+    } catch (e) {
+      toast.show(paystackError(e, 'Couldn’t cancel'), { tone: 'error' });
+    } finally {
+      setCancelling(false);
+    }
   };
   const dateText = (iso) => { try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
 
@@ -108,11 +125,36 @@ function PlansContent({ gate, onDone }) {
         <PlusHero label="BibleNestra Plus" title="Thank you for supporting BibleNestra" body="Your games are ad-free and your profile shows a Plus badge.">
           {sub && sub.hasAccess ? <Text style={styles.heroSub}>{sub.renewsOn ? `Renews on ${dateText(sub.renewsOn)} by card.` : `Plus runs until ${dateText(sub.accessUntil)}. Renew from here before then.`}</Text> : null}
         </PlusHero>
-        {sub && sub.renewsOn ? (
-          <PressScale onPress={onCancel} style={styles.outlineBtn} accessibilityRole="button" accessibilityLabel="Cancel renewal">
-            <Text style={styles.outlineText}>Cancel renewal</Text>
-          </PressScale>
-        ) : null}
+        {/* Your subscription: status, dates, cancel */}
+        <View style={styles.subCard}>
+          <Text style={styles.subKicker}>YOUR SUBSCRIPTION</Text>
+          <View style={styles.subRow}><Text style={styles.subLabel}>Plan</Text><Text style={styles.subValue}>BibleNestra Plus</Text></View>
+          <View style={styles.subRow}><Text style={styles.subLabel}>Status</Text><Text style={styles.subValue}>{sub && sub.renewsOn ? 'Active · renews automatically' : sub && sub.hasAccess ? 'Active · does not renew' : 'Active'}</Text></View>
+          {sub && (sub.renewsOn || sub.accessUntil) ? (
+            <View style={styles.subRow}><Text style={styles.subLabel}>{sub.renewsOn ? 'Next payment' : 'Access until'}</Text><Text style={styles.subValue}>{dateText(sub.renewsOn || sub.accessUntil)}</Text></View>
+          ) : null}
+          {sub && sub.renewsOn ? (
+            confirmCancel ? (
+              <View style={styles.confirmBox}>
+                <Text style={styles.confirmText}>Cancel your subscription? You keep Plus until {dateText(sub.renewsOn)}, then ads return.</Text>
+                <View style={styles.confirmRow}>
+                  <PressScale onPress={() => setConfirmCancel(false)} style={[styles.outlineBtn, styles.confirmBtn]} accessibilityRole="button" accessibilityLabel="Keep Plus">
+                    <Text style={styles.outlineText}>Keep Plus</Text>
+                  </PressScale>
+                  <PressScale onPress={onCancel} style={[styles.outlineBtn, styles.confirmBtn, styles.dangerBtn]} accessibilityRole="button" accessibilityLabel="Yes, cancel subscription">
+                    <Text style={[styles.outlineText, { color: '#FFFFFF' }]}>{cancelling ? 'Cancelling…' : 'Yes, cancel'}</Text>
+                  </PressScale>
+                </View>
+              </View>
+            ) : (
+              <PressScale onPress={() => setConfirmCancel(true)} style={styles.outlineBtn} accessibilityRole="button" accessibilityLabel="Cancel subscription">
+                <Text style={styles.outlineText}>Cancel subscription</Text>
+              </PressScale>
+            )
+          ) : (
+            <Text style={styles.subNote}>Nothing renews automatically, so there is nothing to cancel. Renew from here when it ends.</Text>
+          )}
+        </View>
         {gate ? <PrimaryCta label="Continue" onPress={() => onDone && onDone('premium')} /> : null}
       </View>
     );
@@ -288,6 +330,17 @@ const styles = StyleSheet.create({
   ctaText: { color: '#FFFFFF', fontFamily: df.sansBold, fontSize: 15 },
   fine: { marginTop: 14, color: d.muted, fontFamily: df.sans, fontSize: 11, lineHeight: 17, textAlign: 'center', paddingHorizontal: 10 },
   footRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' },
+  subCard: { marginTop: 14, borderRadius: 20, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, padding: 16 },
+  subKicker: { fontFamily: df.sansHeavy, fontSize: 10, letterSpacing: 1.4, color: d.plum, marginBottom: 8 },
+  subRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: d.line, gap: 12 },
+  subLabel: { fontFamily: df.sans, fontSize: 13, color: d.muted },
+  subValue: { fontFamily: df.sansBold, fontSize: 13, color: d.ink, flexShrink: 1, textAlign: 'right' },
+  subNote: { fontFamily: df.sans, fontSize: 12, lineHeight: 18, color: d.muted, marginTop: 10 },
+  confirmBox: { marginTop: 12 },
+  confirmText: { fontFamily: df.sans, fontSize: 13, lineHeight: 19, color: d.ink },
+  confirmRow: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
+  confirmBtn: { flex: 1, alignSelf: 'auto' },
+  dangerBtn: { backgroundColor: '#C2410C', borderColor: '#C2410C' },
   outlineBtn: { height: 42, borderRadius: 14, borderWidth: 1, borderColor: d.line, backgroundColor: (isDarkScheme() ? 'rgba(17,17,17,0.78)' : 'rgba(255,255,255,0.78)'), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, marginTop: 10, alignSelf: 'center' },
   outlineText: { color: d.ink, fontFamily: df.sansBold, fontSize: 12 },
 

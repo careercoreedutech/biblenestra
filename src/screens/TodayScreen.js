@@ -99,9 +99,11 @@ export default function TodayScreen() {
         {/* EXPLORE NESTRA: quick doors to Membership, Fund me, Jobs and Websites (client's home mock-up) */}
         <Eyebrow style={s.exploreKicker}>Explore Nestra</Eyebrow>
         <Text style={s.exploreTitle}>More ways to flourish</Text>
-        <View style={s.exploreRow}>
+        {/* ROUND 5: + Contest. Five doors scroll sideways so no label is cut at phone width. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.exploreScroll} contentContainerStyle={s.exploreRow}>
           {[
             { label: 'Membership', icon: 'shield', g: ['#5B3924', '#291B12'], to: 'MembershipHub' },
+            { label: 'Contest', icon: 'trophy', g: ['#E8B04A', '#B8741A'], to: 'Contests' },
             { label: 'Fund me', icon: 'heart', g: gradients.orange, to: 'FundMe' },
             { label: 'Jobs', icon: 'search', g: gradients.gold, to: 'Jobs' },
             { label: 'Websites', icon: 'globe', g: ['#7C9A6B', '#3F5B33'], to: 'Websites' },
@@ -111,7 +113,7 @@ export default function TodayScreen() {
               <Text style={s.exploreLabel} numberOfLines={1}>{x.label}</Text>
             </Tap>
           ))}
-        </View>
+        </ScrollView>
 
         <AnnouncementCards style={{ marginBottom: 12 }} />
 
@@ -183,12 +185,19 @@ export default function TodayScreen() {
         <View style={{ gap: 7, marginTop: 9 }}>
           {[
             { label: 'Ask Scripture', sub: 'Explore any passage', icon: 'sparkles', g: gradients.orange, to: 'BibleChat' },
-            { label: 'Companion', sub: 'Wisdom for today', icon: 'prayer', g: gradients.gold, to: 'Companion' },
+            { label: 'Companion', sub: 'Wisdom for today', icon: 'prayer', g: gradients.gold, to: 'Companion', photo: images.companion }, // ROUND 5: photo thumbnail
             { label: 'Library', sub: 'Everything you saved', icon: 'bookmark', g: gradients.ink, to: 'Library' },
           ].map((x) => (
             <Tap key={x.label} style={s.shortcut} onPress={() => nav.push(x.to)}>
               <View>
-                <Grad colors={x.g} style={s.shortcutIcon}><Icon name={x.icon} size={18} color="#fff" /></Grad>
+                {x.photo ? (
+                  <View style={[s.shortcutIcon, { overflow: 'hidden' }]}>
+                    <Image source={x.photo} style={fillImage} resizeMode="cover" />
+                    <View style={s.shortcutPhotoTint}><Icon name={x.icon} size={16} color="#fff" /></View>
+                  </View>
+                ) : (
+                  <Grad colors={x.g} style={s.shortcutIcon}><Icon name={x.icon} size={18} color="#fff" /></Grad>
+                )}
                 <View style={s.shortcutDot} />
               </View>
               <View style={{ flex: 1 }}>
@@ -323,8 +332,10 @@ function QuickCard({ bg, ink, icon, small, title, sub, onPress }) {
 const s = StyleSheet.create({
   exploreKicker: { color: d.ink, marginTop: 4 },
   exploreTitle: { fontFamily: df.displayBold, fontSize: 20, lineHeight: 25, color: d.ink, marginTop: 5, marginBottom: 12 },
-  exploreRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  exploreTile: { flex: 1, minHeight: 84, borderRadius: 17, backgroundColor: d.paper, borderWidth: 1, borderColor: d.line, alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 10 },
+  shortcutPhotoTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(59,36,23,0.35)', alignItems: 'center', justifyContent: 'center' },
+  exploreScroll: { marginHorizontal: -18, marginBottom: 16, flexGrow: 0 },
+  exploreRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  exploreTile: { width: 82, minHeight: 84, borderRadius: 17, backgroundColor: d.paper, borderWidth: 1, borderColor: d.line, alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 10 },
   exploreIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   exploreLabel: { fontFamily: df.sansBold, fontSize: 10, color: d.ink },
   hero: { borderRadius: 28, padding: 20, overflow: 'hidden', shadowColor: '#372B7D', shadowOpacity: 0.25, shadowRadius: 22, shadowOffset: { width: 0, height: 22 }, elevation: 8 },

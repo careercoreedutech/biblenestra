@@ -9,11 +9,15 @@ import { recordDatingAdSsv } from '../lib/dating.js'; // FIND LOVE: SSV for dati
 import { applyUnlockAd, isUnlockFeature } from '../lib/featureUnlocks.js'; // FEATURE UNLOCKS: purpose 'unlock:<feature>' credits the unlock's coins
 import { applyMembershipGateAd, AD_GATE_PURPOSE } from '../lib/membershipAdGate.js'; // MEMBERSHIP AD GATE: purpose 'membership_gate:<id>'
 import { applyWatchEarnAd, earnStatus, EARN_PURPOSE } from '../lib/watchEarn.js'; // WATCH & EARN: purpose 'earn' credits Kingdom Coins
+import { applyTrainingAd, TRAINING_PURPOSE } from '../lib/training.js'; // TRAINING VIDEOS: purpose 'training:<videoId>' counts one ad toward that video's unlock
 
 // Applies one watched ad. Returns { unlocked } (job purpose), { counted } (support purpose), the unlock result, or the
 // Watch & Earn result for purpose 'earn'.
 export async function applyAdReward(env, userId, purpose, { transactionId = null, verified = false } = {}) {
   if (purpose === EARN_PURPOSE) return applyWatchEarnAd(env, userId, { transactionId, verified });
+  if (typeof purpose === 'string' && purpose.startsWith(TRAINING_PURPOSE)) {
+    return applyTrainingAd(env, userId, purpose.slice(TRAINING_PURPOSE.length), { transactionId, verified });
+  }
   if (typeof purpose === 'string' && purpose.startsWith('unlock:')) {
     return applyUnlockAd(env, userId, purpose.slice('unlock:'.length), { transactionId, verified });
   }
@@ -112,6 +116,12 @@ ssv.get('/ads/ssv', async (c) => {
     const exists = await one(c.env, 'SELECT id FROM users WHERE id = $1', [userId]);
     if (!exists) return c.json({ ok: true, ignored: true });
     await applyUnlockAd(c.env, userId, feature, { transactionId: p.transaction_id, verified: true });
+    return c.json({ ok: true });
+  }
+  // TRAINING VIDEOS: custom_data 'training:<videoId>' (same SSV checks). Unknown, hidden or non-ad videos are acknowledged and ignored.
+  if (isUuid(userId) && typeof purpose === 'string' && purpose.startsWith(TRAINING_PURPOSE) && p.transaction_id) {
+    if (!(await one(c.env, 'SELECT id FROM users WHERE id = $1', [userId]))) return c.json({ ok: true, ignored: true });
+    await applyTrainingAd(c.env, userId, purpose.slice(TRAINING_PURPOSE.length), { transactionId: p.transaction_id, verified: true });
     return c.json({ ok: true });
   }
   // WATCH & EARN: custom_data 'earn' (purpose 'earn' in applyAdReward; disabled or capped ads are acknowledged, not credited)

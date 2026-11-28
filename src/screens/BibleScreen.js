@@ -371,6 +371,22 @@ export default function BibleScreen({ params: routeParams }) {
           <Text style={[styles.ctrlText, { color: t.fg }]}>AA</Text>
         </Pressable>
       </View>
+
+      {/* Study row (round 5, item 12): Compare · Commentary · Other Books for the current book and chapter */}
+      <View style={styles.studyRow} testID="reader-study-row">
+        <Pressable onPress={() => { setPicker(null); setCompare(!compare); setSel([]); }} accessibilityRole="button" accessibilityLabel="Compare translations" accessibilityState={{ selected: compare }} testID="reader-study-compare" style={({ pressed }) => [styles.studyBtn, { backgroundColor: compare ? t.accent : t.surface, borderColor: compare ? t.accent : t.border }, pressed && { opacity: 0.7 }]}>
+          <Icon name="bible" size={14} color={compare ? '#FFFFFF' : t.fg} />
+          <Text style={[styles.studyText, { color: compare ? '#FFFFFF' : t.fg }]}>Compare</Text>
+        </Pressable>
+        <Pressable onPress={() => { setPicker(null); nav.push('Study', { ...pos, verse: selected || undefined, tab: 'Commentary' }); }} accessibilityRole="button" accessibilityLabel="Commentary for this chapter" testID="reader-study-commentary" style={({ pressed }) => [styles.studyBtn, { backgroundColor: t.surface, borderColor: t.border }, pressed && { opacity: 0.7 }]}>
+          <Icon name="book" size={14} color={t.fg} />
+          <Text style={[styles.studyText, { color: t.fg }]}>Commentary</Text>
+        </Pressable>
+        <Pressable onPress={() => { setPicker(null); nav.push('Books'); }} accessibilityRole="button" accessibilityLabel="Other Books, the Christian Books Library" testID="reader-study-other-books" style={({ pressed }) => [styles.studyBtn, { backgroundColor: t.surface, borderColor: t.border }, pressed && { opacity: 0.7 }]}>
+          <Icon name="book" size={14} color={t.fg} />
+          <Text style={[styles.studyText, { color: t.fg }]}>Other Books</Text>
+        </Pressable>
+      </View>
     </Animated.View>
 
       {/* Reader */}
@@ -924,6 +940,9 @@ const styles = StyleSheet.create({
 
   // Reader header and .reader-controls (design)
   controlsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingTop: 2, paddingBottom: 10 },
+  studyRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingBottom: 10 },
+  studyBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 36, borderRadius: 11, borderWidth: 1 },
+  studyText: { fontFamily: df.sansBold, fontSize: 11.5 },
   ctrlBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 34, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1 },
   ctrlAA: { marginLeft: 'auto' },
   ctrlText: { fontFamily: df.sansBold, fontSize: 11 },

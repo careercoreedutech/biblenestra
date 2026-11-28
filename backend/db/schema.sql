@@ -3585,3 +3585,58 @@ CREATE TABLE IF NOT EXISTS watch_earn_bonuses (
   PRIMARY KEY (user_id, day)
 );
 -- ===== END WATCH & EARN =====
+-- ===== R5 TRAINING =====
+-- Training videos (client items 2 and 14): a catalogue of training videos hosted on the client's own server (we store
+-- the https URLs only). Unlock modes: free | ad | fee | ad_or_fee. Ads unlock via the rewarded-ad SSV path, purpose
+-- 'training:<videoId>' (lib/training.js). Fees are paid with Paystack, kind 'training' (lib/paystackCheckout.js).
+-- Values are in minor units (kobo for NGN). Not watch-and-earn: no Kingdom Coins are paid out.
+CREATE TABLE IF NOT EXISTS training_videos (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title          text NOT NULL,
+  description    text NOT NULL DEFAULT '',
+  category       text NOT NULL DEFAULT 'General',
+  thumbnail_url  text,
+  video_url      text NOT NULL,
+  duration_sec   integer NOT NULL DEFAULT 0 CHECK (duration_sec >= 0),
+  materials_url  text,
+  unlock_mode    text NOT NULL DEFAULT 'ad_or_fee' CHECK (unlock_mode IN ('free','ad','fee','ad_or_fee')),
+  ads_required   integer NOT NULL DEFAULT 1 CHECK (ads_required BETWEEN 1 AND 10),
+  fee_minor      bigint NOT NULL DEFAULT 0 CHECK (fee_minor >= 0),
+  currency       text NOT NULL DEFAULT 'NGN',
+  status         text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','hidden')),
+  sort_order     integer NOT NULL DEFAULT 0,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_videos_list ON training_videos (status, sort_order, created_at DESC);
+-- training_unlocks: one row per user and video. The server returns the video and materials URLs only when this row exists.
+CREATE TABLE IF NOT EXISTS training_unlocks (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  video_id   uuid NOT NULL REFERENCES training_videos(id) ON DELETE CASCADE,
+  source     text NOT NULL CHECK (source IN ('free','ad','fee')),
+  ref        text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, video_id)
+);
+CREATE INDEX IF NOT EXISTS training_unlocks_video ON training_unlocks (video_id, source);
+-- training_ad_credits: one row per verified rewarded-ad transaction id (primary key = dedupe).
+CREATE TABLE IF NOT EXISTS training_ad_credits (
+  transaction_id text PRIMARY KEY,
+  user_id        uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  video_id       uuid NOT NULL REFERENCES training_videos(id) ON DELETE CASCADE,
+  verified       boolean NOT NULL DEFAULT false,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_ad_credits_user ON training_ad_credits (user_id, video_id);
+-- training_ad_progress: ads counted toward a video's unlock (capped at ads_required).
+CREATE TABLE IF NOT EXISTS training_ad_progress (
+  user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  video_id   uuid NOT NULL REFERENCES training_videos(id) ON DELETE CASCADE,
+  ads        integer NOT NULL DEFAULT 0 CHECK (ads >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, video_id)
+);
+-- Paystack kind 'training' (fee unlocks). Rebuilds the kind list: keep every kind added by earlier blocks.
+ALTER TABLE paystack_payments DROP CONSTRAINT IF EXISTS paystack_payments_kind_check;
+ALTER TABLE paystack_payments ADD CONSTRAINT paystack_payments_kind_check CHECK (kind IN ('wallet','membership','plus','membership_fee','creator_plan','training'));
+-- ===== END R5 TRAINING =====
