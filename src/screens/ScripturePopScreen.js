@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme fix
 // Settings for "Scripture pop-ups" — verses and prayers that pop on the phone at an interval.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
   hero: { borderRadius: 24, backgroundColor: '#3C2518', padding: 16, overflow: 'hidden', ...shadow.md },
   phone: { borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.06)', padding: 12, paddingTop: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   phoneNotch: { position: 'absolute', top: 8, alignSelf: 'center', width: 70, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)' },
-  mockPop: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(250,247,240,0.96)' },
+  mockPop: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 18, backgroundColor: (isDarkScheme() ? 'rgba(26,26,26,0.98)' : 'rgba(250,247,240,0.96)') },
   mockIcon: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   mockApp: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, color: colors.faint },
   mockTitle: { fontSize: 14, fontWeight: '700', color: colors.fg, marginTop: 1 },
@@ -255,5 +256,5 @@ const styles = StyleSheet.create({
   testBtn: { marginTop: 22, height: 50, borderRadius: 25, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   testText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
   foot: { fontSize: 12, lineHeight: 18, color: colors.faint, textAlign: 'center', marginTop: 12 },
-  banner: { position: 'absolute', top: 8, left: 12, right: 12, zIndex: 50, flexDirection: 'row', gap: 10, padding: 12, borderRadius: 20, backgroundColor: 'rgba(250,247,240,0.98)', borderWidth: 1, borderColor: colors.border, ...shadow.md },
+  banner: { position: 'absolute', top: 8, left: 12, right: 12, zIndex: 50, flexDirection: 'row', gap: 10, padding: 12, borderRadius: 20, backgroundColor: (isDarkScheme() ? 'rgba(26,26,26,0.98)' : 'rgba(250,247,240,0.98)'), borderWidth: 1, borderColor: colors.border, ...shadow.md },
 });

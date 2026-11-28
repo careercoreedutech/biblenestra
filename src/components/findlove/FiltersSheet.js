@@ -118,7 +118,7 @@ export function FiltersSheet({ visible, home, onClose, onSaved }) {
           </ScrollView>
           <View style={s.foot}>
             <Pressable onPress={reset} disabled={saving} accessibilityRole="button" accessibilityLabel="Reset filters" style={s.reset}>
-              <Icon name="repost" size={14} color={love.wine} />
+              <Icon name="repost" size={14} color={love.wineInk} />
               <Text style={s.resetText}>Reset</Text>
             </Pressable>
             <LoveButton label={saving ? 'Saving…' : 'Save filters'} icon="check" onPress={() => save(f)} disabled={saving} style={{ flex: 1 }} />
@@ -164,5 +164,5 @@ const s = StyleSheet.create({
   err: { fontSize: 13, color: love.danger },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: love.blushLine },
   reset: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 12 },
-  resetText: { fontSize: 14, fontWeight: '700', color: love.wine },
+  resetText: { fontSize: 14, fontWeight: '700', color: love.wineInk },
 });

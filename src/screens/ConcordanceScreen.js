@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Concordance & Strong's lexicon — fully in-app (no links out to other websites).
 // • Search any English word, transliteration or Strong's number (G26, H430).
 // • Opened from a verse, it shows that verse word-by-word with each word's Strong's number.
@@ -354,7 +355,7 @@ const styles = StyleSheet.create({
   wordRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   occFilters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   occChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  occChipOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  occChipOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   occChipText: { fontSize: 12, fontWeight: '600', color: colors.fg },
   occNote: { fontSize: 11.5, lineHeight: 16, color: colors.faint, marginTop: 10 },
   versesHead: { fontFamily: fonts.serifBold, fontSize: 19, color: colors.fg },

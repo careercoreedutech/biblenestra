@@ -10,7 +10,7 @@ import { isDarkScheme } from '../design/palette';
 // Server: backend/src/routes/fundmeMoney.js · docs: scratch/monetisation/fundme.md
 // Look: the Figma design's language (src/design/sanctuary.js tokens, src/design/profile/parts.js, src/design/fundme/parts.js).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icons';
 import { FadeInUp, Shimmer } from '../components/Motion';
 import { useToast } from '../components/Toast';
@@ -452,12 +452,15 @@ export function FundMePayoutAccountScreen() {
             <Icon name="search" size={16} color={d.muted} />
             <TextInput value={bankQ} onChangeText={setBankQ} placeholder="Search your bank" placeholderTextColor={d.muted} style={s.searchInput} accessibilityLabel="Search banks" />
           </View>
-          <DCard style={{ padding: 0, marginTop: 8, maxHeight: 240 }}>
+          {/* The list scrolls inside its box: 40 rows in a fixed-height card used to spill over the fields below */}
+          <DCard style={{ padding: 0, marginTop: 8, maxHeight: 240, overflow: 'hidden' }}>
+            <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 240 }}>
             {shown.slice(0, 40).map((b, i) => (
               <Pressable key={b.code} onPress={() => { setBank(b); setResolved(null); }} style={[s.row, i > 0 && s.rowBorder]} accessibilityLabel={b.name}>
                 <Text style={s.rowTitle}>{b.name}</Text>
               </Pressable>
             ))}
+            </ScrollView>
           </DCard>
         </>
       )}
@@ -562,12 +565,14 @@ export function PayoutKycScreen() {
                 <Icon name="search" size={16} color={d.muted} />
                 <TextInput value={bankQ} onChangeText={setBankQ} placeholder="Search your bank" placeholderTextColor={d.muted} style={s.searchInput} accessibilityLabel="Search banks" />
               </View>
-              <DCard style={{ padding: 0, marginTop: 8, maxHeight: 220 }}>
+              <DCard style={{ padding: 0, marginTop: 8, maxHeight: 220, overflow: 'hidden' }}>
+                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{ maxHeight: 220 }}>
                 {shown.slice(0, 40).map((b, i) => (
                   <Pressable key={b.code} onPress={() => setBank(b)} style={[s.row, i > 0 && s.rowBorder]} accessibilityLabel={b.name}>
                     <Text style={s.rowTitle}>{b.name}</Text>
                   </Pressable>
                 ))}
+                </ScrollView>
               </DCard>
             </>
           )}

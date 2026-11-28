@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../../design/palette'; // Black theme: inverted chips turn orange
 // POST FROM A LINK — the "Post a video from YouTube or Facebook" row in the Create post sheet, directly under the
 // Text / Photo / Video tabs. The user pastes a link, the server validates it and returns a preview (thumbnail,
 // title, channel); a caption and "Share post" post it at once as a video that plays the provider's own embed.
@@ -151,7 +152,7 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, minWidth: 0, backgroundColor: colors.raised, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.fg },
   caption: { marginTop: 10, minHeight: 44, textAlignVertical: 'top' },
-  pasteBtn: { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.fg, alignItems: 'center', justifyContent: 'center' },
+  pasteBtn: { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), alignItems: 'center', justifyContent: 'center' },
   pasteText: { color: colors.surface, fontSize: 13, fontWeight: '700' },
   hint: { marginTop: 8, fontSize: 12, color: colors.muted },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 12 },

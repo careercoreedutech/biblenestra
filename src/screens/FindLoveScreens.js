@@ -300,7 +300,7 @@ function DiscoverStack({ nav, home, topBar = null, onFilters, filterCount = 0 })
             <Text style={hs.suggestHint}>{`Browse free. After a match, a short ad unlocks ${home.rules.freeMessagesPerAd} messages.`}</Text>
           </View>
           <PressScale onPress={onFilters} scaleTo={0.96} accessibilityRole="button" accessibilityLabel={filterCount ? `Discovery filters, ${filterCount} active` : 'Discovery filters'} style={hs.filterBtn}>
-            <Icon name="filter" size={14} color={love.wine} />
+            <Icon name="filter" size={14} color={love.wineInk} />
             <Text style={hs.filterText}>{filterCount ? `Filters · ${filterCount}` : 'Filters'}</Text>
           </PressScale>
         </View>
@@ -597,7 +597,7 @@ function FriendsPane({ nav, top = null }) {
       {top}
       <View style={hs.friendPanel}>
         <View style={hs.friendTop}>
-          <View style={hs.friendIcon}><Icon name="search" size={17} color={love.wine} /></View>
+          <View style={hs.friendIcon}><Icon name="search" size={17} color={love.wineInk} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={hs.friendTitle}>Find a friend by username</Text>
             <Text style={hs.friendSubtitle}>For people you already know. Not a dating match.</Text>
@@ -1021,7 +1021,7 @@ export function DatingProfileViewScreen({ params = {} }) {
           <Filigree width={180} style={{ marginTop: 22 }} />
           <PressScale onPress={() => { keyRef.current = newIdempotencyKey(); setRequesting(true); }} style={s.reqBtn} scaleTo={0.98} accessibilityRole="button"
             accessibilityLabel={`Send a message request, ${prices.message_request || 25} coins`}>
-            <View style={s.reqIcon}><Icon name="chat" size={17} color={love.wine} /></View>
+            <View style={s.reqIcon}><Icon name="chat" size={17} color={love.wineInk} /></View>
             <View style={{ flex: 1 }}>
               <Text style={s.reqTitle}>Send a message request</Text>
               <Text style={s.fieldHint}>A message request lets you write before you match. {card.firstName} can accept or decline.</Text>
@@ -1285,7 +1285,7 @@ const hs = StyleSheet.create({
   friendActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   friendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine, marginBottom: 8 },
   filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine },
-  filterText: { fontSize: 13, fontWeight: '700', color: love.wine },
+  filterText: { fontSize: 13, fontWeight: '700', color: love.wineInk },
   interestWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
 
@@ -1327,7 +1327,7 @@ const s = StyleSheet.create({
   emptyCard: { borderRadius: 28, borderWidth: 1, borderColor: love.blushLine, backgroundColor: love.card, overflow: 'hidden', justifyContent: 'center', padding: 16, ...lshadow.sm },
   swipeInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 22, flexWrap: 'wrap' },
   swipePill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 15, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine },
-  swipeInfoText: { fontSize: 12.5, color: love.wine, fontWeight: '700' },
+  swipeInfoText: { fontSize: 12.5, color: love.wineInk, fontWeight: '700' },
   extraBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 4 },
   linkBtn: { paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 13, fontWeight: '800', color: love.rose },
@@ -1359,7 +1359,7 @@ const s = StyleSheet.create({
   // matches
   sectionLabel: { ...type.eyebrow, marginBottom: 10, marginTop: 6 },
   reqCard: { flexDirection: 'row', gap: 12, padding: 14, borderRadius: 22, backgroundColor: love.blush, borderWidth: 1, borderColor: love.blushLine, marginBottom: 10 },
-  reqQuote: { fontFamily: fonts.serifItalic, fontSize: 15, color: love.wine, lineHeight: 21 },
+  reqQuote: { fontFamily: fonts.serifItalic, fontSize: 15, color: love.wineInk, lineHeight: 21 },
   newVip: { position: 'absolute', top: 0, right: 2, width: 22, height: 22, borderRadius: 11, backgroundColor: love.plum, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: love.paper },
   newName: { fontFamily: fonts.serifBold, fontSize: 14.5, color: love.ink, marginTop: 6, textAlign: 'center' },
   convCard: { borderRadius: 24, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine, paddingHorizontal: 14, ...lshadow.sm },
@@ -1377,7 +1377,7 @@ const s = StyleSheet.create({
   lockPill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: love.goldPale, borderWidth: 1, borderColor: 'rgba(166,109,34,0.35)' },
   lockPillText: { fontSize: 11, fontWeight: '900', color: love.goldInk },
   promptBox: { marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: love.blush },
-  promptNum: { fontFamily: fonts.serifItalic, fontSize: 14, color: love.wine, marginBottom: 6 },
+  promptNum: { fontFamily: fonts.serifItalic, fontSize: 14, color: love.wineInk, marginBottom: 6 },
   promptChip: { paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', borderRadius: 999, backgroundColor: love.card, borderWidth: 1, borderColor: love.blushLine },
   promptChipOn: { backgroundColor: love.wine, borderColor: love.wine },
   promptChipText: { fontSize: 13, color: love.ink, fontWeight: '600' },
@@ -1396,7 +1396,7 @@ const s = StyleSheet.create({
   photoAdd: { alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: love.roseSoft, backgroundColor: love.blush },
   photoSlot: { borderColor: love.blushLine, backgroundColor: colors.surface },
   addDisc: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  photoAddText: { fontSize: 12, fontWeight: '800', color: love.wine, marginTop: 6 },
+  photoAddText: { fontSize: 12, fontWeight: '800', color: love.wineInk, marginTop: 6 },
   // profile view
   heroTop: { position: 'absolute', left: 0, right: 0, top: 0, height: 120 },
   heroScrim: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' },
@@ -1412,7 +1412,7 @@ const s = StyleSheet.create({
   quoteCard: { marginTop: 14, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 20, borderRadius: 24, backgroundColor: love.blush, borderWidth: 1, borderColor: love.blushLine, overflow: 'hidden' },
   quoteMark: { position: 'absolute', right: 14, top: -18, fontFamily: fonts.serifBold, fontSize: 110, color: 'rgba(166,109,34,0.22)' },
   promptQ: { fontSize: 11.5, fontWeight: '800', color: love.rose, letterSpacing: 1.1, textTransform: 'uppercase' },
-  promptA: { fontFamily: fonts.serifBoldItalic, fontSize: 23, lineHeight: 30, color: love.wine, marginTop: 8 },
+  promptA: { fontFamily: fonts.serifBoldItalic, fontSize: 23, lineHeight: 30, color: love.wineInk, marginTop: 8 },
   faithRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: love.blush },
   faithIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: love.blush, alignItems: 'center', justifyContent: 'center' },
   faithLabel: { fontSize: 13, color: love.muted, fontWeight: '600', width: 92 },
@@ -1435,7 +1435,7 @@ const s = StyleSheet.create({
   socialText: { flex: 1, minWidth: 0, fontSize: 12.5, color: love.ink },
   meterWrap: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.surface },
   meterPill: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, minHeight: 34, borderRadius: 17, backgroundColor: love.blush, borderWidth: 1, borderColor: love.blushLine },
-  meterText: { fontSize: 12.5, color: love.wine, fontWeight: '700', flexShrink: 1 },
+  meterText: { fontSize: 12.5, color: love.wineInk, fontWeight: '700', flexShrink: 1 },
   meterTrack: { flex: 1, minWidth: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(237,92,18,0.16)', overflow: 'hidden' },
   meterFill: { height: 4, borderRadius: 2 },
   meterLink: { minHeight: 44, justifyContent: 'center' },

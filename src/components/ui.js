@@ -144,7 +144,7 @@ export function Row({ title, subtitle, right, onPress, left, style, tint }) {
 }
 
 export function Pill({ label, active, onPress, tint = colors.primary, small, style }) {
-  const activeBg = tint === colors.gold || tint === colors.primary ? colors.fg : tint;
+  const activeBg = tint === colors.gold || tint === colors.primary ? (isDarkScheme() ? colors.primary : colors.fg) : tint; // Black theme: never a white pill under white text
   return (
     <PressScale
       onPress={onPress}
@@ -455,7 +455,7 @@ export const styles = StyleSheet.create({
     paddingVertical: 5.5,
   },
   pillActive: {
-    backgroundColor: colors.fg,
+    backgroundColor: (isDarkScheme() ? colors.primary : colors.fg),
     borderColor: colors.fg,
   },
   pillText: {

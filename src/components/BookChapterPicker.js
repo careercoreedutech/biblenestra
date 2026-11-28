@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Books & chapters bottom sheet for the Bible reader.
 //
 // Layout notes (client bug, round 3: "the list stops scrolling at the Nehemiah / Esther / Job row and
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
   grabber: { alignSelf: 'center', width: 38, height: 4.5, borderRadius: 3, backgroundColor: colors.borderStrong, marginBottom: 10 },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: PAD, paddingBottom: 10 },
   title: { fontFamily: fonts.serifBold, fontSize: 22, color: colors.fg, letterSpacing: -0.3 },
-  close: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.fg },
+  close: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: (isDarkScheme() ? colors.primary : colors.fg) },
   closeText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   jumpRow: { flexDirection: 'row', gap: 8, paddingHorizontal: PAD, paddingBottom: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong },
   jumpChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.raised },

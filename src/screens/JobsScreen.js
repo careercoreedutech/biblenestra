@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme fix
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View, Image } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -1312,7 +1313,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: 'rgba(255,255,255,0.16)',
   },
-  applyChipCostText: { color: colors.goldLight, fontSize: 12, fontWeight: '800' },
+  applyChipCostText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 
   // ---- Bid gate
   gateSummary: {
@@ -1486,7 +1487,7 @@ const styles = StyleSheet.create({
   bountyClaimBtn: {
     flexDirection: 'row',
     gap: 6,
-    backgroundColor: colors.surfaceWhite,
+    backgroundColor: (isDarkScheme() ? '#FFFFFF' : colors.surfaceWhite), // light button on the dark bounty card in every theme
     height: 34,
     borderRadius: radius.pill,
     alignItems: 'center',

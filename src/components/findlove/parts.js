@@ -16,7 +16,7 @@ const GRADS = { primary: grad.heart, gold: grad.gold, dark: grad.vip, wine: grad
 /** Primary call to action. kind: primary (heart gradient) | gold | dark | wine | ghost | soft | danger */
 export function LoveButton({ label, onPress, kind = 'primary', icon, small, disabled, style, accessibilityLabel, right }) {
   const g = GRADS[kind];
-  const fg = kind === 'glass' ? love.onDark : kind === 'white' ? love.wine : kind === 'ghost' ? love.wine : kind === 'soft' ? love.wine : kind === 'gold' ? love.goldInk : kind === 'dark' ? love.goldBright : '#FFFFFF';
+  const fg = kind === 'glass' ? love.onDark : kind === 'white' ? love.wine : kind === 'ghost' ? love.wineInk : kind === 'soft' ? love.wineInk : kind === 'gold' ? love.goldInk : kind === 'dark' ? love.goldBright : '#FFFFFF';
   const h = small ? 40 : 52;
   const inner = (
     <View style={[st.btnInner, { minHeight: h, paddingHorizontal: small ? 14 : 18 }]}>
@@ -52,7 +52,7 @@ export function LoveChip({ icon, label, tone = 'light', style }) {
     light: [love.card, love.blushLine, love.ink, love.rose],
     glass: ['rgba(255,255,255,0.16)', 'rgba(255,255,255,0.28)', '#FFFFFF', '#FFFFFF'],
     gold: [love.goldPale, 'rgba(166,109,34,0.35)', love.goldInk, love.gold],
-    rose: [love.blush, love.blushLine, love.wine, love.rose],
+    rose: [love.blush, love.blushLine, love.wineInk, love.rose],
     wine: [love.wine, love.wine, '#FFFFFF', love.goldBright],
   }[tone];
   return (
@@ -98,7 +98,7 @@ export function PlanBadge({ plan, onPress }) {
     </LinearGradient>
   ) : (
     <View style={[st.plan, { backgroundColor: love.card, borderColor: love.blushLine }]}>
-      <Icon name="sparkles" size={13} color={love.gold} /><Text style={[st.planText, { color: love.wine }]}>Free</Text>
+      <Icon name="sparkles" size={13} color={love.gold} /><Text style={[st.planText, { color: love.wineInk }]}>Free</Text>
     </View>
   );
   return (
@@ -112,7 +112,7 @@ export function RoundBtn({ icon, onPress, label, active, children, dark, size = 
     <PressScale onPress={onPress} scaleTo={0.9} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
       style={[st.round, { width: size, height: size, borderRadius: size / 2 }, dark && st.roundDark, active && { borderColor: 'transparent' }, style]}>
       {active ? <LinearGradient colors={grad.heart} style={[StyleSheet.absoluteFill, { borderRadius: size / 2 }]} /> : null}
-      {children || <View><Icon name={icon} size={18} color={active ? '#FFFFFF' : dark ? '#FFFFFF' : love.wine} /></View>}
+      {children || <View><Icon name={icon} size={18} color={active ? '#FFFFFF' : dark ? '#FFFFFF' : love.wineInk} /></View>}
     </PressScale>
   );
 }
@@ -185,7 +185,7 @@ export function SectionCard({ eyebrow, title, hint, right, children, style, tone
 
 /** Notice strip for profile states (hidden / in review / photo needed). */
 export function LoveBanner({ icon = 'shield', text, tone = 'gold', onPress }) {
-  const t = tone === 'danger' ? [love.dangerSoft, love.danger, love.danger] : tone === 'rose' ? [love.blush, love.rose, love.wine] : [love.goldPale, love.gold, love.goldInk];
+  const t = tone === 'danger' ? [love.dangerSoft, love.danger, love.danger] : tone === 'rose' ? [love.blush, love.rose, love.wineInk] : [love.goldPale, love.gold, love.goldInk];
   const body = (
     <View style={[st.banner, { backgroundColor: t[0] }]}>
       <View style={[st.bannerIcon, { borderColor: t[1] }]}><Icon name={icon} size={13} color={t[1]} /></View>

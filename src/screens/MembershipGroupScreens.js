@@ -655,7 +655,7 @@ const s = StyleSheet.create({
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8, borderRadius: 14 },
   sheetRowText: { fontFamily: df.sansBold, fontSize: 14, color: d.ink },
   chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 13, backgroundColor: d.paper, borderWidth: 1, borderColor: d.line },
-  chipOn: { backgroundColor: d.ink, borderColor: d.ink },
+  chipOn: { backgroundColor: (isDarkScheme() ? d.plum : d.ink), borderColor: (isDarkScheme() ? d.plum : d.ink) },
   chipText: { fontSize: 12, fontFamily: df.sansBold, color: d.muted },
   chipTextOn: { color: '#FFFFFF' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // CHAT LIMITS (client #27): Invite friends — your personal invite link/code, who joined through you, and
 // "Have an invite code?" for people who installed before opening the link. Invited friends (both ways) can
 // always chat with you, even on the free plan. Server: backend/src/routes/referrals.js (GET /me/invite).
@@ -67,7 +68,7 @@ export default function InviteFriendsScreen() {
           <Text style={s.heroBody}>Friends who join with your link are unlimited — they never use one of your free chats, and you never use theirs.</Text>
           {data ? (
             <View style={s.heroButtons}>
-              <Tap onPress={share} style={[s.heroBtn, { backgroundColor: d.ink }]} accessibilityRole="button" accessibilityLabel="Share invite link">
+              <Tap onPress={share} style={[s.heroBtn, { backgroundColor: (isDarkScheme() ? d.plum : d.ink) }]} accessibilityRole="button" accessibilityLabel="Share invite link">
                 <Icon name="share" size={13} color="#FFFFFF" />
                 <Text style={[s.heroBtnText, { color: '#FFFFFF' }]}>Share invite</Text>
               </Tap>

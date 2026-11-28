@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Translation picker sheet: search, region filter, offline downloads, and the "licence needed" shelf.
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
   search: { flex: 1, fontSize: 15, color: colors.fg, paddingVertical: 0, outlineStyle: 'none' },
   regions: { gap: 8, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 4 },
   regionPill: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  regionPillOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  regionPillOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   regionText: { fontSize: 12.5, fontWeight: '600', color: colors.muted },
   regionTextOn: { color: '#FFFFFF' },
   count: { fontSize: 11.5, color: colors.faint, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 2 },

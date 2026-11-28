@@ -1,5 +1,6 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Dimensions, Easing, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { d, df, k, Tap, PageHeader, IconButton } from '../design/sanctuary';
 import Svg, { Path } from 'react-native-svg';
 import Card from '../components/Card';
@@ -382,7 +383,7 @@ export function ReadingScreen({ params = {} }) {
                 <View style={[styles.tileIconBox, { backgroundColor: t.bg }]}>
                   <Icon name={t.icon} size={16} color={t.tint} />
                 </View>
-                <Text style={styles.tileTitle} numberOfLines={1}>{t.label}</Text>
+                <Text style={styles.tileTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{t.label}</Text>
                 <Text style={styles.tileSub} numberOfLines={1}>{t.sub}</Text>
               </PressScale>
             </FadeInUp>
@@ -740,7 +741,7 @@ const ask = StyleSheet.create({
   suggestText: { flex: 1, fontFamily: df.display, fontSize: 14, lineHeight: 20, color: d.ink },
 
   userRow: { flexDirection: 'row', justifyContent: 'flex-end' },
-  userBubble: { maxWidth: '78%', padding: 13, borderRadius: 16, borderBottomRightRadius: 4, backgroundColor: d.ink },
+  userBubble: { maxWidth: '78%', padding: 13, borderRadius: 16, borderBottomRightRadius: 4, backgroundColor: (isDarkScheme() ? d.plum : d.ink) },
   userText: { fontFamily: df.sans, fontSize: 13.5, lineHeight: 19, color: '#FFFFFF' },
 
   aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 8 },
@@ -1145,7 +1146,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tileIconBox: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginBottom: 7 },
-  tileTitle: { fontSize: 12, fontWeight: '700', color: colors.fg, textAlign: 'center' },
+  tileTitle: { fontSize: Dimensions.get('window').width < 360 ? 10.5 : 12, fontWeight: '700', color: colors.fg, textAlign: 'center' }, // small phones: "Plain words" fits
   tileSub: { fontSize: 10, color: colors.faint, textAlign: 'center', marginTop: 2 },
 
   // ---- Chat chrome

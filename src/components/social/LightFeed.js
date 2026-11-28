@@ -494,7 +494,7 @@ function LightPostCardImpl({
           <Pop trigger={`${amenOn}`} amount={1.35}>
             <Icon name="sparkles" size={17} color={amenOn ? colors.primary : colors.muted} fill={amenOn ? colors.primary : 'none'} />
           </Pop>
-          <Text style={[styles.actionText, amenOn && styles.actionTextOn]}>Amen</Text>
+          <Text numberOfLines={1} style={[styles.actionText, amenOn && styles.actionTextOn]}>Amen</Text>
         </PressScale>
         <PressScale
           onPress={() => {
@@ -510,21 +510,21 @@ function LightPostCardImpl({
           <Pop trigger={`${loveOn}`} amount={1.35}>
             <Icon name="heart" size={17} color={loveOn ? colors.rose : colors.muted} fill={loveOn ? colors.rose : 'none'} />
           </Pop>
-          <Text style={[styles.actionText, loveOn && { color: colors.rose }]}>Love</Text>
+          <Text numberOfLines={1} style={[styles.actionText, loveOn && { color: colors.rose }]}>Love</Text>
         </PressScale>
         <PressScale onPress={onComment} scaleTo={0.9} style={styles.action} accessibilityLabel="Comment">
           <Icon name="chat" size={17} color={colors.muted} />
-          <Text style={styles.actionText}>Comment</Text>
+          <Text numberOfLines={1} style={styles.actionText}>Comment</Text>
         </PressScale>
         <PressScale onPress={onShare} scaleTo={0.9} style={styles.action} accessibilityLabel="Share">
           <Icon name="share" size={17} color={colors.muted} />
-          <Text style={styles.actionText}>Share</Text>
+          <Text numberOfLines={1} style={styles.actionText}>Share</Text>
         </PressScale>
         <PressScale onPress={onSave} scaleTo={0.9} style={styles.action} accessibilityLabel={item.saved ? 'Unsave post' : 'Save post'}>
           <Pop trigger={!!item.saved} amount={1.35}>
             <Icon name="bookmark" size={17} color={item.saved ? colors.primary : colors.muted} fill={item.saved ? colors.primary : 'none'} />
           </Pop>
-          <Text style={[styles.actionText, item.saved && styles.actionTextOn]}>{item.saved ? 'Saved' : 'Save'}</Text>
+          <Text numberOfLines={1} style={[styles.actionText, item.saved && styles.actionTextOn]}>{item.saved ? 'Saved' : 'Save'}</Text>
         </PressScale>
         {picker ? <ReactionPicker current={item.liked ? item.reaction : null} onPick={pick} /> : null}
       </View>
@@ -872,8 +872,9 @@ const styles = StyleSheet.create({
   reactBubbleText: { fontSize: 9.5, lineHeight: 12 },
 
   actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.rule, marginHorizontal: -6, paddingVertical: 3, position: 'relative' },
-  action: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: radius.sm },
-  actionText: { fontSize: 12.5, fontWeight: '600', color: colors.muted },
+  // Icon above its label: five side-by-side "icon + word" slots overlapped on narrow phones ("Love" ran into "Comment")
+  action: { flex: 1, minWidth: 0, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, height: 50, borderRadius: radius.sm },
+  actionText: { fontSize: 11, fontWeight: '600', color: colors.muted },
   actionTextOn: { color: colors.primary, fontWeight: '700' },
   actionEmoji: { fontSize: 16, lineHeight: 20 },
 

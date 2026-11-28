@@ -239,7 +239,7 @@ function PlusHero({ label, title, body, children }) {
 function PrimaryCta({ label, onPress, busy }) {
   return (
     <PressScale onPress={onPress} disabled={busy} scaleTo={0.97} style={[styles.cta, busy && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.ctaText} numberOfLines={1}>{busy ? 'Opening Paystack…' : label}</Text>
+      <Text style={styles.ctaText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{busy ? 'Opening Paystack…' : label}</Text>{/* never cut off the price on small phones */}
     </PressScale>
   );
 }
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   plans: { flexDirection: 'row', gap: 9, marginTop: 18 },
   plan: { minHeight: 112, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, justifyContent: 'flex-end' },
   planOn: { borderWidth: 2, borderColor: d.plum, backgroundColor: (isDarkScheme() ? '#2a1a10' : '#ffede3') },
-  badge: { position: 'absolute', top: 10, left: 10, backgroundColor: d.plum, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
+  badge: { alignSelf: 'flex-start', marginBottom: 8, backgroundColor: d.plum, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 }, // in the flow (was absolute): on narrow phones it covered the "Yearly" label
   badgeText: { color: '#FFFFFF', fontFamily: df.sansHeavy, fontSize: 9, letterSpacing: 0.6 },
   planLabel: { color: d.muted, fontFamily: df.sansBold, fontSize: 11, marginBottom: 2 },
   planPrice: { color: d.ink, fontFamily: df.displayBold, fontSize: 21, lineHeight: 26 },
@@ -321,13 +321,13 @@ const styles = StyleSheet.create({
   emailInput: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: d.line, backgroundColor: d.ivory, paddingHorizontal: 15, fontFamily: df.sans, fontSize: 14, color: d.ink },
 
   // CTA + footer
-  cta: { marginTop: 18, height: 56, borderRadius: 18, backgroundColor: d.plum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18,
+  cta: { marginTop: 18, minHeight: 56, paddingVertical: 8, borderRadius: 18, backgroundColor: d.plum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18,
     ...Platform.select({
       web: { boxShadow: '0 14px 30px rgba(255,107,26,0.22)' },
       default: { shadowColor: d.plum, shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.22, shadowRadius: 22, elevation: 6 },
     }),
   },
-  ctaText: { color: '#FFFFFF', fontFamily: df.sansBold, fontSize: 15 },
+  ctaText: { color: '#FFFFFF', fontFamily: df.sansBold, fontSize: 15, textAlign: 'center' },
   fine: { marginTop: 14, color: d.muted, fontFamily: df.sans, fontSize: 11, lineHeight: 17, textAlign: 'center', paddingHorizontal: 10 },
   footRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' },
   subCard: { marginTop: 14, borderRadius: 20, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, padding: 16 },

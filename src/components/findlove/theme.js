@@ -16,6 +16,7 @@ export const love = {
   plum: DARK ? '#1A1A1A' : '#2D1B10',
   plumRaised: DARK ? '#1A1A1A' : '#3C2518',
   wine: DARK ? '#7A3D1C' : '#8A451F',
+  wineInk: DARK ? '#F0AE7E' : '#8A451F', // wine used as TEXT or an icon: light enough to read on the Black theme's dark chips
   wineDeep: DARK ? '#111111' : '#3C2518',
   // accents
   rose: '#ED5C12', // orange accent (kit: d.plum)

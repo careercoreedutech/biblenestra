@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Search & Concordance screen, rebuilt in the Figma "Bible search" design (src/design/sanctuary.js).
 //
 // • Every matching verse is listed (grouped by book) in a virtualised FlatList that renders 50 rows
@@ -264,7 +265,7 @@ const s = StyleSheet.create({
   searchInput: { flex: 1, fontFamily: df.sans, fontSize: 13, color: d.ink, paddingVertical: 0 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   chip: { paddingVertical: 8, paddingHorizontal: 11, borderRadius: 9, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper },
-  chipOn: { backgroundColor: d.ink, borderColor: d.ink },
+  chipOn: { backgroundColor: (isDarkScheme() ? d.plum : d.ink), borderColor: (isDarkScheme() ? d.plum : d.ink) },
   chipText: { fontFamily: df.sansBold, fontSize: 11, color: d.muted },
   chipTextOn: { color: '#FFFFFF' },
   refCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper },

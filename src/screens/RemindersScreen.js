@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Reminders (Discover → Reminder): personal reminders at a time of day + Daily Bible Verse notifications.
 // Notifications are scheduled on the phone (src/notifications/reminders.js); online mode keeps a server copy.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -487,7 +488,7 @@ const styles = StyleSheet.create({
 
 // ---- Figma design (Reminders page): next-reminder card, rhythm list, verse card, pop-up row ----
 const rs = StyleSheet.create({
-  next: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16, borderRadius: 19, backgroundColor: d.ink, marginTop: 4 },
+  next: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16, borderRadius: 19, backgroundColor: (isDarkScheme() ? '#1F1A16' : d.ink), marginTop: 4 },
   nextIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
   nextKicker: { fontFamily: df.sansHeavy, fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', color: '#D7A985' },
   nextTitle: { fontFamily: df.displayBold, fontSize: 17, color: '#FFFFFF', marginTop: 3 },

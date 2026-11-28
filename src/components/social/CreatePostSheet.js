@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../../design/palette'; // Black theme: inverted chips turn orange
 // "Create post" — one composer for Text, Photo(s) and Video.
 // Text & photo posts go to the community feed (`post`), videos to the reels (`publishVideo`) — the
 // parent screen owns the dispatching; this sheet owns the form.
@@ -585,7 +586,7 @@ const styles = StyleSheet.create({
   refHintText: { fontSize: 12, fontWeight: '600' },
 
   chip: { paddingHorizontal: 14, height: 34, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  chipActive: { backgroundColor: colors.fg, borderColor: colors.fg },
+  chipActive: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   chipText: { fontSize: 12.5, fontWeight: '500', color: colors.muted },
   chipTextActive: { color: WHITE, fontWeight: '600' },
 

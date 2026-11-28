@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../palette'; // Black theme: inverted chips turn orange
 // Shared pieces for the Jobs, Calendar, Communities and Live study screens, in the Figma design's language
 // (src/design/sanctuary.js tokens). Nothing here owns data: callers pass real values in.
 import React from 'react';
@@ -96,7 +97,7 @@ export function MonthGrid({ year, month, dotDays, selectedDay, onSelectDay, labe
 const s = StyleSheet.create({
   segment: { flexDirection: 'row', backgroundColor: d.paper, borderWidth: 1, borderColor: d.line, borderRadius: 16, padding: 4, marginTop: 4, marginBottom: 14 },
   segBtn: { flex: 1, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  segBtnOn: { backgroundColor: d.ink },
+  segBtnOn: { backgroundColor: (isDarkScheme() ? d.plum : d.ink) },
   segText: { fontFamily: df.sansBold, fontSize: 12, color: d.muted },
   segTextOn: { color: d.paper },
 

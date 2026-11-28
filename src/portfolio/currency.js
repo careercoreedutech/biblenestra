@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // PARTNER CURRENCY (R5 item 11): the display-currency choice and the live rates for the Partner dashboards.
 //   useFxRates()               GET /portfolio/fx (the rates the server holds; never hard-coded in the app)
 //   useDisplayCurrency()       [currency, choose] — remembered per signed-in user on this device (AsyncStorage)
@@ -109,9 +110,9 @@ export function CurrencyPicker({ value, onChange, style }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pill: { paddingHorizontal: 14, height: 32, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  pillOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  pillOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   pillText: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, fontFamily: fonts.sans },
-  pillTextOn: { color: colors.surface },
+  pillTextOn: { color: (isDarkScheme() ? '#FFFFFF' : colors.surface) },
   bar: { marginTop: 4, marginBottom: 12, gap: 8 },
   label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.muted, fontFamily: fonts.sans },
   note: { fontSize: 12, lineHeight: 17, color: colors.muted, fontFamily: fonts.sans },

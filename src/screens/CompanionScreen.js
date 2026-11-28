@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
 
   // user + assistant bubbles (.user-bubble, .ai-bubble)
   userRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 6 },
-  userBubble: { backgroundColor: d.ink, borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '82%' },
+  userBubble: { backgroundColor: (isDarkScheme() ? d.plum : d.ink), borderRadius: 16, borderBottomRightRadius: 4, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '82%' },
   userText: { color: '#FFFFFF', fontFamily: df.sans, fontSize: 13.5, lineHeight: 19 },
   aiWrap: { alignSelf: 'stretch' },
   aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 8 },

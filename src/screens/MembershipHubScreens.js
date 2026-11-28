@@ -71,8 +71,8 @@ export function MembershipHubScreen({ params = {} }) {
           const on = tab === t.id;
           return (
             <Pressable key={t.id} onPress={() => setTab(t.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={s.navItem}>
-              <Icon name={t.icon} size={20} color={on ? d.navOnText : d.navOff} />
-              <Text style={[s.navText, { color: on ? d.navOnText : d.navOff }]} numberOfLines={1}>{t.label}</Text>
+              <Icon name={t.icon} size={20} color={on ? d.plum : d.navOff} />
+              <Text style={[s.navText, { color: on ? d.plum : d.navOff }]} numberOfLines={1}>{t.label}</Text>
             </Pressable>
           );
         })}

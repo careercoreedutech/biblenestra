@@ -320,7 +320,7 @@ function Stepper({ current }) {
                 {on ? <LinearGradient colors={grad.heart} style={[StyleSheet.absoluteFill, { borderRadius: 16 }]} /> : null}
                 {done ? <View><Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} /></View> : <Text style={[s.stepNum, on && { color: '#FFFFFF' }]}>{i + 1}</Text>}
               </View>
-              <Text style={[s.stepLabel, (done || on) && { color: love.wine }]} numberOfLines={1}>{label}</Text>
+              <Text style={[s.stepLabel, (done || on) && { color: love.wineInk }]} numberOfLines={1}>{label}</Text>
             </View>
           </React.Fragment>
         );

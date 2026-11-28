@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Today → "Support us today" (brief 10.1). Two clear options:
 //   1. 📺 Watch an ad to support BibleNestra (free) — four 🔥 tasks, each lit by one rewarded ad. The ad is
 //      preloaded as soon as the card appears; tapping shows a short skeleton (≤ ~3 s) and, if no ad is ready,
@@ -382,9 +383,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700', color: colors.fg, marginTop: 16, marginBottom: 8 },
   amounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amount: { flexGrow: 1, minWidth: 72, paddingVertical: 12, paddingHorizontal: 10, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
-  amountOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  amountOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   amountText: { fontSize: 14.5, fontWeight: '800', color: colors.fg },
-  amountTextOn: { color: colors.surface },
+  amountTextOn: { color: (isDarkScheme() ? '#FFFFFF' : colors.surface) },
   input: { marginTop: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: colors.fg },
   segment: { flexDirection: 'row', backgroundColor: colors.raised, borderRadius: 14, padding: 4 },
   segBtn: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },

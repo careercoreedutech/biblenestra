@@ -1287,7 +1287,7 @@ const s = {
   heroBtn: { marginTop: 18, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: d.plum, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999 },
   heroBtnText: { color: '#FFFFFF', fontFamily: df.sansBold, fontSize: 12 },
   heroSteps: { flexDirection: 'row', gap: 8, marginTop: 18 },
-  heroStep: { flex: 1, backgroundColor: 'rgba(255,255,255,0.72)', borderRadius: 14, padding: 10 },
+  heroStep: { flex: 1, backgroundColor: (isDarkScheme() ? 'rgba(0,0,0,0.38)' : 'rgba(255,255,255,0.72)'), borderRadius: 14, padding: 10 }, // Black theme: its text tokens turn light
   heroStepNum: { fontFamily: df.displayBold, color: d.plumDark, fontSize: 16 },
   heroStepText: { fontFamily: df.sans, color: d.goldDark, fontSize: 10, marginTop: 2, lineHeight: 14 },
   stats: { flexDirection: 'row', gap: 9, marginTop: 12 },

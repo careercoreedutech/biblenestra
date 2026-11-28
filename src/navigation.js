@@ -40,6 +40,8 @@ export function NavProvider({ children }) {
 
   const stack = useMemo(() => live(rendered), [rendered]);
   const value = useMemo(() => ({ stack, rendered, push, pop, reset, replace }), [stack, rendered, push, pop, reset, replace]);
+  // Development builds on the web only: lets a test script open screens directly (never present in a release build).
+  if (__DEV__ && typeof window !== 'undefined') window.__bnNav = value;
   return <NavCtx.Provider value={value}>{children}</NavCtx.Provider>;
 }
 

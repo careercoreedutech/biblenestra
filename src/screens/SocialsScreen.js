@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 import React, { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from 'react';
 import {
   Animated,
@@ -2395,9 +2396,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  chipOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  chipTextOn: { color: colors.screen, fontWeight: '700' },
+  chipTextOn: { color: (isDarkScheme() ? '#FFFFFF' : colors.screen), fontWeight: '700' },
   chipIntro: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginHorizontal: 16, marginBottom: 12 },
   chipIntroText: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.muted },
   chipIntroCount: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.gold },
@@ -3380,7 +3381,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   cornerCatChipActive: {
-    backgroundColor: colors.fg,
+    backgroundColor: (isDarkScheme() ? colors.primary : colors.fg),
     borderColor: colors.fg,
   },
   cornerCatChipText: {

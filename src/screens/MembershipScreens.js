@@ -1110,7 +1110,7 @@ const styles = StyleSheet.create({
   catScroll: { marginHorizontal: -18 },
   catRow: { paddingHorizontal: 18, gap: 7, paddingVertical: 12 },
   catTab: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper },
-  catTabOn: { backgroundColor: d.ink, borderColor: d.ink },
+  catTabOn: { backgroundColor: (isDarkScheme() ? d.plum : d.ink), borderColor: (isDarkScheme() ? d.plum : d.ink) },
   catText: { fontFamily: df.sansBold, fontSize: 12, color: d.muted },
   catTextOn: { color: '#FFFFFF' },
   totalRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6, zIndex: 5 },

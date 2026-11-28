@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   hero: { backgroundColor: D.paper, borderRadius: 26, borderWidth: 1, borderColor: D.line, overflow: 'hidden', paddingBottom: 16 },
   banner: { height: 124, backgroundColor: '#3B2417', overflow: 'hidden' },
   bannerChip: { position: 'absolute', right: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.94)', borderRadius: 999, paddingHorizontal: 11, height: 30 },
-  bannerChipText: { fontSize: 11, fontFamily: DF.sansBold, color: D.ink },
+  bannerChipText: { fontSize: 11, fontFamily: DF.sansBold, color: '#111111' }, // the chip is always white
   avatarWrap: { alignSelf: 'center', marginTop: -50 },
   avatarRing: { padding: 4, borderRadius: 54, backgroundColor: D.paper },
   avatarBadge: { position: 'absolute', right: 2, bottom: 4, width: 30, height: 30, borderRadius: 15, backgroundColor: D.plum, borderWidth: 2.5, borderColor: D.paper, alignItems: 'center', justifyContent: 'center' },

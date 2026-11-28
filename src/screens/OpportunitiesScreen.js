@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // OPPORTUNITIES — jobs, remote work, internships, scholarships, fellowships, grants, hackathons, competitions,
 // volunteering… imported by the server from trusted outside sources. Users browse / filter / search / save
 // and tap through to apply on the ORIGINAL site. Every listing credits its source ("via <source>") and every
@@ -992,7 +993,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  chipActive: { backgroundColor: colors.fg, borderColor: colors.fg },
+  chipActive: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) }, // Black theme: orange (colors.fg would be a blank white pill)
   chipText: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.muted },
   chipTextActive: { color: '#FFFFFF', fontWeight: '700' },
   chipCount: { minWidth: 20, paddingHorizontal: 6, height: 18, borderRadius: 9, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },

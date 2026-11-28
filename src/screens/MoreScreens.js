@@ -1217,7 +1217,7 @@ const ld = StyleSheet.create({
   challengeKicker: { fontFamily: DF.sansBold, fontSize: 8, letterSpacing: 1, color: D.plum },
   challengeTitle: { fontFamily: DF.display, fontSize: 14, color: D.ink, marginTop: 2 },
   challengeSub: { fontFamily: DF.sans, fontSize: 10, color: D.muted, marginTop: 2 },
-  playBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: D.ink, alignItems: 'center', justifyContent: 'center' },
+  playBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: (isDarkScheme() ? D.plum : D.ink), alignItems: 'center', justifyContent: 'center' },
   contest: { borderRadius: 21, padding: 19, backgroundColor: D.paper, borderWidth: 1, borderColor: D.line, gap: 6 },
   contestTitle: { fontFamily: DF.display, fontSize: 18, lineHeight: 23, color: D.ink, marginTop: 8 },
   contestSub: { fontFamily: DF.sans, fontSize: 11, lineHeight: 16, color: D.muted },

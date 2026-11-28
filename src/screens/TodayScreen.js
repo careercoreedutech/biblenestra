@@ -320,7 +320,7 @@ export default function TodayScreen() {
 function QuickCard({ bg, ink, icon, small, title, sub, onPress }) {
   const fg = ink ? (isDarkScheme() ? '#FFFFFF' : '#fff') : d.ink;
   return (
-    <Tap style={[s.quick, { backgroundColor: ink ? d.ink : bg }]} onPress={onPress}>
+    <Tap style={[s.quick, { backgroundColor: ink ? (isDarkScheme() ? '#2A1A10' : d.ink) : bg }]} onPress={onPress}>
       <View style={[s.quickIcon, ink && { backgroundColor: isDarkScheme() ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.12)' }]}><Icon name={icon} size={19} color={fg} /></View>
       <Text style={[s.quickSmall, { color: fg }]} numberOfLines={1}>{small}</Text>
       <Text style={[s.quickTitle, { color: fg }]} numberOfLines={1}>{title}</Text>
@@ -384,7 +384,7 @@ const s = StyleSheet.create({
   stillKicker: { fontSize: 8, color: d.plum, fontFamily: df.sansHeavy, textTransform: 'uppercase', letterSpacing: 1 },
   stillTitle: { fontFamily: df.displayBold, fontSize: 17, marginVertical: 5, color: d.ink },
   stillSub: { color: d.muted, fontSize: 10, lineHeight: 14.5, fontFamily: df.sans },
-  playBtn: { marginTop: 12, alignSelf: 'flex-start', flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: d.ink, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
+  playBtn: { marginTop: 12, alignSelf: 'flex-start', flexDirection: 'row', gap: 7, alignItems: 'center', backgroundColor: (isDarkScheme() ? d.plum : d.ink), borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
   playText: { color: '#fff', fontSize: 10, fontFamily: df.sansBold },
   community: { height: 205, borderRadius: 24, overflow: 'hidden' },
   communityCopy: { position: 'absolute', left: 18, right: 18, bottom: 16 },

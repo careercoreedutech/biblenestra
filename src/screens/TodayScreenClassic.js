@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Today — the daily home (patterns from YouVersion's Daily Refresh, Glorify's daily checklist
 // and Hallow's seasonal challenges): greeting, week strip, a gentle streak, and a four-step rhythm.
 import React, { useMemo, useState } from 'react';
@@ -469,7 +470,7 @@ const styles = StyleSheet.create({
   faceText: { fontSize: 10, fontWeight: '800', color: colors.fg },
   prompt: { fontFamily: fonts.serifItalic, fontSize: 15.5, lineHeight: 22, color: colors.passage, marginTop: 12 },
   journal: { marginTop: 12, minHeight: 74, borderRadius: radius.md, backgroundColor: colors.raised, padding: 12, fontSize: 14, color: colors.fg, textAlignVertical: 'top' },
-  reflectBtn: { marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 16, height: 36, borderRadius: 18, backgroundColor: colors.fg, alignItems: 'center', justifyContent: 'center' },
+  reflectBtn: { marginTop: 10, alignSelf: 'flex-start', paddingHorizontal: 16, height: 36, borderRadius: 18, backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), alignItems: 'center', justifyContent: 'center' },
   reflectBtnText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '700' },
   savedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   savedText: { fontSize: 12.5, fontWeight: '600', color: colors.sage },

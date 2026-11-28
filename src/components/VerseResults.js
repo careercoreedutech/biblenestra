@@ -1,3 +1,4 @@
+import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
 // Shared pieces for long, grouped verse-result lists (Search screen, Concordance "Where it appears").
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
   openText: { fontSize: 12, fontWeight: '700', color: colors.primary },
   body: { fontFamily: fonts.serif, fontSize: 15.5, lineHeight: 23, color: colors.passage, marginTop: 6 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  chipOn: { backgroundColor: colors.fg, borderColor: colors.fg },
+  chipOn: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   chipText: { fontSize: 12.5, fontWeight: '600', color: colors.fg },
   chipCount: { fontSize: 11, fontWeight: '700', color: colors.faint },
   progTrack: { height: 3, borderRadius: 2, backgroundColor: colors.raised, overflow: 'hidden', marginTop: 8 },

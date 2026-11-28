@@ -2692,7 +2692,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: colors.surfaceWhite,
+    backgroundColor: (isDarkScheme() ? '#FFFFFF' : colors.surfaceWhite), // a light pill on the dark card (its text is dark in every theme)
     paddingLeft: 14,
     paddingRight: 10,
     height: 36,
@@ -3091,7 +3091,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...shadow.sm,
   },
-  headerIconBtnActive: { backgroundColor: colors.fg, borderColor: colors.fg },
+  headerIconBtnActive: { backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), borderColor: (isDarkScheme() ? colors.primary : colors.fg) },
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',
