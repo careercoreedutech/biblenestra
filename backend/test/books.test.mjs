@@ -48,11 +48,12 @@ test('catalogue: every book is public domain with a Gutenberg number, and sectio
   const sectionIds = new Set(BOOK_SECTIONS.map((s) => s.id));
   assert.ok(BOOK_CATALOGUE.length >= 1);
   for (const b of BOOK_CATALOGUE) {
-    assert.ok(Number.isInteger(b.gutenbergId) && b.gutenbergId > 0, `${b.id} has a Gutenberg number`);
+    // a Gutenberg ebook number, or a CCEL path (round 5: Spurgeon, Murray, Henry, Calvin)
+    assert.ok((Number.isInteger(b.gutenbergId) && b.gutenbergId > 0) || /^[a-z0-9_/]+$/.test(b.ccelPath || ''), `${b.id} has a source`);
     assert.match(b.licence, /Public domain/);
     assert.ok(b.sections.every((s) => sectionIds.has(s)), `${b.id} uses known sections`);
     const shape = bookShape(b);
-    assert.equal(shape.sourceUrl, `https://www.gutenberg.org/ebooks/${b.gutenbergId}`);
+    assert.equal(shape.sourceUrl, b.ccelPath ? `https://ccel.org/ccel/${b.ccelPath}` : `https://www.gutenberg.org/ebooks/${b.gutenbergId}`);
   }
   assert.equal(new Set(BOOK_CATALOGUE.map((b) => b.id)).size, BOOK_CATALOGUE.length, 'ids are unique');
 });

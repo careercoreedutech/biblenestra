@@ -37,6 +37,9 @@ function Chip({ label, on, onPress }) {
 }
 
 // ---------- the library ----------
+// CCEL books (round 5) carry a ccel.org source link instead of a Gutenberg one
+const isCcel = (b) => !!(b && typeof b.sourceUrl === 'string' && b.sourceUrl.includes('ccel.org'));
+
 export function BooksScreen() {
   const nav = useNav();
   const api = useApi();
@@ -117,7 +120,7 @@ export function BookDetailScreen({ params = {} }) {
       <View style={{ alignItems: 'center', marginTop: 4 }}><TypeCover title={book.title} author={book.author} width={150} height={210} /></View>
       <Text style={{ fontFamily: df.sans, fontSize: 15, color: d.ink, lineHeight: 23, marginTop: 18 }}>{book.description}</Text>
       <Text style={{ fontFamily: df.sans, fontSize: 12, color: d.muted, marginTop: 14, lineHeight: 18 }}>{book.attribution}</Text>
-      <Tap onPress={() => nav.push('WebsiteViewer', { url: book.sourceUrl, title: 'Project Gutenberg', host: 'gutenberg.org' })} style={{ marginTop: 4 }}><Text style={{ fontFamily: df.sansSemi, fontSize: 13, color: d.plum }}>Source: Project Gutenberg</Text></Tap>
+      <Tap onPress={() => nav.push('WebsiteViewer', { url: book.sourceUrl, title: isCcel(book) ? 'Christian Classics Ethereal Library' : 'Project Gutenberg', host: isCcel(book) ? 'ccel.org' : 'gutenberg.org' })} style={{ marginTop: 4 }}><Text style={{ fontFamily: df.sansSemi, fontSize: 13, color: d.plum }}>{isCcel(book) ? 'Source: Christian Classics Ethereal Library' : 'Source: Project Gutenberg'}</Text></Tap>
       <DButton label={book.progress ? `Continue · ${book.progress.percent}%` : 'Start reading'} onPress={() => start(book.progress ? book.progress.chapter : 0)} style={{ marginTop: 18, alignSelf: 'flex-start' }} />
       <Text style={{ fontFamily: df.display, fontSize: 18, color: d.ink, marginTop: 24 }}>Contents</Text>
       {book.chapters.map((c) => (
@@ -202,7 +205,7 @@ export function BookReadScreen({ params = {} }) {
             <DButton small label="Bookmark" onPress={bookmark} />
             <DButton small label="Next" disabled={chapter.next == null} onPress={() => setIndex(chapter.next)} />
           </View>
-          <Text style={{ fontFamily: df.sans, fontSize: 12, color: d.muted, marginTop: 18, lineHeight: 18 }}>Public domain. Text from Project Gutenberg. Their licence header and footer have been removed.</Text>
+          <Text style={{ fontFamily: df.sans, fontSize: 12, color: d.muted, marginTop: 18, lineHeight: 18 }}>{chapter.attribution || 'Public domain. Text from Project Gutenberg. Their licence header and footer have been removed.'}</Text>
         </View>
       ) : null}
     </DScreen>

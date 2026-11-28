@@ -68,6 +68,7 @@ books.get('/books/:id/chapters/:n', async (c) => {
     paragraphs: ch.paragraphs,
     prev: n > 0 ? n - 1 : null,
     next: n < doc.chapters.length - 1 ? n + 1 : null,
+    attribution: b.ccelPath ? 'Public domain. Text from the Christian Classics Ethereal Library (ccel.org).' : 'Public domain. Text from Project Gutenberg. Their licence header and footer have been removed.',
   });
 });
 

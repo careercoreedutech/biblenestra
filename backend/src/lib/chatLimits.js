@@ -27,6 +27,7 @@
 //   CHAT_USERNAME_CONTACTS            master switch for username contacts (default on; "false" turns it off:
 //                                     no new contacts, existing ones stop exempting, the old 5-chat rule applies again)
 //   CHAT_USERNAME_CONTACTS_PER_DAY    new username contacts per user in a rolling 24 hours   default 20  (0–1000)
+//   CHAT_FREE_CONNECTION_AD           an ad when a free platform chat is opened             default on ("false" = off)
 // USERNAME CONTACTS: a user who finds someone by an EXACT @username match and taps Message gets a chat_contacts row
 // (POST /contacts/by-handle, routes/referrals.js). That pair is exempt from the free slots, like an invited contact.
 // Partial matches and Discover browsing never create one.
@@ -38,6 +39,10 @@ const intVar = (v, min, max, dflt) => {
   return Number.isInteger(n) && n >= min && n <= max ? n : dflt;
 };
 export const chatFreeSlots = (env) => intVar(env && env.CHAT_FREE_PLATFORM_SLOTS, 0, 1000, 5);
+// FREE CONNECTION ADS (client, 28 Nov: "even at free connections, they should see ads"): opening a NEW chat that uses
+// a free platform slot tells the app to play an ad (POST /conversations/dm → freeConnection: true). The chat stays free.
+// Worker var CHAT_FREE_CONNECTION_AD="false" turns it off without a release.
+export const freeConnectionAd = (env) => String((env && env.CHAT_FREE_CONNECTION_AD) || 'true').toLowerCase() !== 'false';
 export const repliesUseSlot = (env) => String((env && env.CHAT_REPLIES_USE_SLOT) || '').trim().toLowerCase() === 'true';
 export const paywallMaxPerDay = (env) => intVar(env && env.PAYWALL_MAX_IMPRESSIONS_PER_DAY, 0, 10, 2);
 export const referralClaimDays = (env) => intVar(env && env.REFERRAL_CLAIM_DAYS, 0, 365, 7);

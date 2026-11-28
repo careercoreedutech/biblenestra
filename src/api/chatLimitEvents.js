@@ -29,3 +29,9 @@ export const isChatLimitError = (e) => !!e && e.code === 'CHAT_LIMIT_REACHED';
 const passListeners = new Set();
 export function onChatPassChange(fn) { passListeners.add(fn); return () => passListeners.delete(fn); }
 export function notifyChatPassChange(data) { passListeners.forEach((fn) => { try { fn(data); } catch (e) { /* ignore */ } }); }
+
+// FREE CONNECTION ADS (client, 28 Nov): POST /conversations/dm answered freeConnection: true (a new chat that uses one of
+// the free platform slots) → <ChatLimitHost/> plays one interstitial. The chat itself stays free.
+const freeListeners = new Set();
+export function onFreeConnection(fn) { freeListeners.add(fn); return () => freeListeners.delete(fn); }
+export function notifyFreeConnection(data) { freeListeners.forEach((fn) => { try { fn(data); } catch (e) { /* ignore */ } }); }

@@ -5,6 +5,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/index.js';
+import { setConfig } from '../src/lib/wallet.js';
 import { makeDb, makeBucket } from '../dev/local-env.mjs';
 import { q, one } from '../src/lib/db.js';
 import {
@@ -20,6 +21,7 @@ const ids = {};
 const codes = {};
 before(async () => {
   env = { __db: await makeDb(null), MEDIA: makeBucket(null), AUTH_DEV_MODE: 'true', PUBLIC_API_URL: 'https://api.test' };
+  await setConfig(env, 'portfolio_partner_bps', 1000); // these tests are written for a 10% partner rate (default is now 50%)
 });
 
 async function call(user, method, path, body) {

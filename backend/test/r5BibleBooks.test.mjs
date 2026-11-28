@@ -72,7 +72,7 @@ test('the Discipleship and Bible Study filters return the tagged books', () => {
   assert.ok(disc.includes('humility-murray'));
   assert.ok(disc.includes('prayer-and-praying-men'));
   const study = searchCatalogue('', 'bible-study').map((b) => b.id);
-  assert.deepEqual(study.sort(), ['romans-expositors-bible-moule', 'romans-practical-exposition-gore']);
+  assert.deepEqual(study.sort(), ['matthew-henry-concise', 'romans-expositors-bible-moule', 'romans-practical-exposition-gore']);
   assert.ok(searchCatalogue('bounds', null).length >= 4, 'search by author finds the Bounds books');
 });
 

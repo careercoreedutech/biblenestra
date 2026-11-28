@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/index.js';
 import { makeDb, makeBucket } from '../dev/local-env.mjs';
 import { q, one } from '../src/lib/db.js';
+import { getConfig, setConfig } from '../src/lib/wallet.js';
 import {
   commissionPlan, bpsOf, kindOfWalletArea, newInviteCode, normCode, recordPaymentCommissions, reversePaymentCommissions,
   attributePartner, balances, shareLinks,
@@ -15,6 +16,14 @@ let env; const app = createApp();
 const ids = {};
 before(async () => {
   env = { __db: await makeDb(null), MEDIA: makeBucket(null), AUTH_DEV_MODE: 'true', PUBLIC_API_URL: 'https://api.test' };
+});
+
+test('defaults (client, 28 Nov): Partner Managers 50%, Portfolio Managers 10%', async () => {
+  const cfg = await getConfig(env);
+  assert.equal(cfg.portfolio_partner_bps, 5000);
+  assert.equal(cfg.portfolio_pm_bps, 1000);
+  // the maths below is written for a 10% partner rate: set it the way a Super Admin would
+  await setConfig(env, 'portfolio_partner_bps', 1000);
 });
 
 async function call(user, method, path, body) {

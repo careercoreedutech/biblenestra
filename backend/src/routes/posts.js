@@ -56,6 +56,21 @@ async function page(c, where, params, limit) {
   return { items: items.map((x) => postShape(x, me, c.env, origin(c))), nextCursor: more ? encodeCursor(items[items.length - 1]) : null };
 }
 
+// SOCIALS SEARCH (client, 28 Nov: "a user should be able to search for content"): GET /posts/search?q=&cursor=
+// Matches the post text, a #hashtag or topic, or the author's name / @username. Newest first, paged with a cursor.
+// Removed posts, banned authors, hidden posts and blocked people (either direction) never appear.
+r.get('/posts/search', async (c) => {
+  const raw = String(c.req.query('q') || '').trim().slice(0, 80);
+  if (raw.replace(/^[#@]+/, '').length < 2) return c.json({ items: [], nextCursor: null });
+  const limit = Math.min(Number(c.req.query('limit')) || 20, 40);
+  const term = raw.replace(/^[#@]+/, '');
+  const like = '%' + term.replace(/[\\%_]/g, (ch) => '\\' + ch) + '%';
+  const topic = term.toLowerCase().replace(/\s+/g, '-');
+  const where = `(p.body ILIKE $2 OR u.display_name ILIKE $2 OR u.handle ILIKE $2 OR $3 = ANY(p.topics))
+    AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = $1))`;
+  return c.json(await page(c, where, [like, topic], limit));
+});
+
 r.get('/feed', async (c) => {
   const filter = c.req.query('filter') || 'forYou';
   const limit = Math.min(Number(c.req.query('limit')) || 20, 50);

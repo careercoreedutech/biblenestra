@@ -4,6 +4,7 @@
 // ago, so each work is also public domain in countries with a life-plus-70 term (for example Nigeria). Licence wording
 // is in every entry. Each book's source page is https://www.gutenberg.org/ebooks/<gutenbergId> (books.js sourceUrl).
 const PD = 'Public domain. Text from Project Gutenberg (public-domain edition).';
+const CCEL_PD = 'Public domain. Text from the Christian Classics Ethereal Library (ccel.org).';
 
 export const BOOK_SECTIONS = [
   { id: 'featured', name: 'Featured' },
@@ -170,5 +171,57 @@ export const BOOK_CATALOGUE = [
     title: 'Maxims and Counsels of St. Francis de Sales', author: 'Francis de Sales', translator: 'Ella McMahon',
     description: 'Short counsels from St Francis de Sales, the Bishop of Geneva, one for each day of the year.',
     sections: ['devotionals', 'spiritual-growth'], licence: PD,
+  },
+  // ── CCEL editions (client, 28 Nov: Spurgeon, Andrew Murray, Matthew Henry, Calvin). Text from the Christian Classics
+  // Ethereal Library plain-text editions (https://ccel.org/ccel/<ccelPath>), checked 2026-11-28: each file's own header
+  // says "Rights: Public Domain" (All of Grace carries no rights line; Spurgeon died in 1892, so it is public domain
+  // everywhere). Every author and translator died more than 70 years ago.
+  {
+    id: 'all-of-grace', ccelPath: 's/spurgeon/grace', featured: true,
+    title: 'All of Grace', author: 'C. H. Spurgeon', translator: null,
+    description: 'Spurgeon’s earnest word to anyone seeking salvation: it is all of grace, through faith in Christ.',
+    sections: ['featured', 'christian-classics', 'discipleship'], licence: CCEL_PD,
+  },
+  {
+    id: 'morning-and-evening', ccelPath: 'spurgeon/morneve', featured: true,
+    title: 'Morning and Evening', author: 'C. H. Spurgeon', translator: null,
+    description: 'A short reading for every morning and evening of the year, from the Prince of Preachers.',
+    sections: ['featured', 'devotionals'], licence: CCEL_PD,
+  },
+  {
+    id: 'school-of-prayer', ccelPath: 'murray/prayer', featured: true,
+    title: 'With Christ in the School of Prayer', author: 'Andrew Murray', translator: null,
+    description: 'Thirty-one lessons on prayer, learned at the feet of Jesus.',
+    sections: ['featured', 'prayer-books', 'discipleship'], licence: CCEL_PD,
+  },
+  {
+    id: 'the-true-vine', ccelPath: 'murray/true_vine', featured: false,
+    title: 'The True Vine', author: 'Andrew Murray', translator: null,
+    description: 'A month of meditations on abiding in Christ, from John 15.',
+    sections: ['devotionals', 'spiritual-growth', 'discipleship'], licence: CCEL_PD,
+  },
+  {
+    id: 'waiting-on-god', ccelPath: 'murray/waiting', featured: false,
+    title: 'Waiting on God', author: 'Andrew Murray', translator: null,
+    description: 'Thirty-one days of learning to wait upon God alone.',
+    sections: ['devotionals', 'spiritual-growth'], licence: CCEL_PD,
+  },
+  {
+    id: 'absolute-surrender', ccelPath: 'murray/surrender', featured: false,
+    title: 'Absolute Surrender', author: 'Andrew Murray', translator: null,
+    description: 'Addresses on giving the whole life to God, and the blessing that follows.',
+    sections: ['christian-living', 'discipleship'], licence: CCEL_PD,
+  },
+  {
+    id: 'matthew-henry-concise', ccelPath: 'henry/mhcc', featured: true,
+    title: 'Matthew Henry’s Concise Commentary', author: 'Matthew Henry', translator: null,
+    description: 'The classic commentary on the whole Bible, Genesis to Revelation, chapter by chapter.',
+    sections: ['featured', 'bible-commentaries', 'bible-study'], licence: CCEL_PD,
+  },
+  {
+    id: 'calvin-institutes', ccelPath: 'calvin/institutes', featured: false,
+    title: 'Institutes of the Christian Religion', author: 'John Calvin', translator: 'Henry Beveridge',
+    description: 'Calvin’s great summary of Christian doctrine, in Beveridge’s translation.',
+    sections: ['theology', 'christian-classics'], licence: CCEL_PD,
   },
 ];

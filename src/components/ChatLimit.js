@@ -21,7 +21,8 @@ import { useApi } from '../api/auth';
 import { useNav, useIsFocused } from '../navigation';
 import { useToast } from './Toast';
 import { useStore } from '../store';
-import { onChatLimit, notifyChatLimit, onChatPassChange, notifyChatPassChange } from '../api/chatLimitEvents';
+import { onChatLimit, notifyChatLimit, onChatPassChange, notifyChatPassChange, onFreeConnection } from '../api/chatLimitEvents';
+import { useAds } from '../ads/Ads';
 import { usePlus } from '../billing';
 import { AD_RULES } from '../ads/config'; // CHAT WEEK PASS: "ways to earn coins" numbers
 
@@ -263,6 +264,12 @@ export function ChatLimitHost() {
   const passKey = useRef(null);
   const stateRef = useRef(state);
   stateRef.current = state;
+  // FREE CONNECTION ADS (client, 28 Nov): opening a new free platform chat plays one ad (Plus members never see it).
+  const ads = useAds();
+  useEffect(() => onFreeConnection(() => {
+    if (stateRef.current.premium) return;
+    ads.showInterstitial({ surface: 'other', placement: 'free_connection', ignoreCaps: true, loadTimeoutMs: 8000 }).catch(() => {});
+  }), [ads]);
   useEffect(() => onChatLimit((i) => {
     const st = stateRef.current;
     if (st.premium) return; // stale: the server will agree on the next sync

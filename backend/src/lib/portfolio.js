@@ -10,7 +10,7 @@
 //   • Attribution: a user who joins with a partner's code (their users.invite_code, through the existing referral
 //     flow POST /me/referral) is attributed to that partner once, permanently (partner_attributions, first touch wins).
 //   • Commissions (portfolio_commissions): on a successful Paystack payment of an eligible kind, the partner earns
-//     portfolio_partner_bps (default 10%) of the payment and the partner's PM earns portfolio_pm_bps (default 10%) of
+//     portfolio_partner_bps (default 50%) of the payment and the partner's PM earns portfolio_pm_bps (default 10%) of
 //     that partner commission. Ledgered, idempotent per (payment reference, role), held for portfolio_hold_days,
 //     reversible. Donations are never eligible.
 //   • Withdrawals: above a minimum, KYC required (lib/kyc.js requireApprovedKyc), paid by hand by an admin who records
@@ -27,7 +27,8 @@ import { notifyUser } from '../hub.js';
 export const ELIGIBLE_KINDS = ['coins', 'dating', 'plus', 'memberships', 'fundme_fees', 'creator_plan'];
 const DEFAULT_ELIGIBLE = { coins: true, dating: true, plus: true, memberships: true, fundme_fees: true, creator_plan: true };
 const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
-registerConfig('portfolio_partner_bps', 1000, (v) => int(v, 0, 10000));
+// CLIENT (28 Nov): 50% for Partner Managers, 10% for Portfolio Managers, unless the Super Admin changes them.
+registerConfig('portfolio_partner_bps', 5000, (v) => int(v, 0, 10000));
 registerConfig('portfolio_pm_bps', 1000, (v) => int(v, 0, 10000));
 registerConfig('portfolio_hold_days', 7, (v) => int(v, 0, 365));
 registerConfig('portfolio_min_withdrawal_minor', 500000, (v) => int(v, 0, 1e12));

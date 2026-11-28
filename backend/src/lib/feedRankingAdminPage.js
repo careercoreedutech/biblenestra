@@ -16,7 +16,8 @@ var LABELS = {
 };
 var WLABELS = {
   relevance: 'Interest match (topics)', social: 'People you follow', affinity: 'Past engagement with the author',
-  quality: 'Engagement rate', locality: 'Same country, city or church', freshness: 'Recency', jitter: 'Per-user variety'
+  quality: 'Engagement rate', locality: 'Same country, city or church', freshness: 'Recency', jitter: 'Per-user variety',
+  chat: 'People you chat with', dating: 'Find Love matches', prayer: 'People you pray with', activity: 'What you pray about and read', newcomer: 'New members (first 30 days)'
 };
 window.registerAdminTab('Feed ranking', function(box, ctx){
   var h = ctx.h, api = ctx.api, toast = ctx.toast;

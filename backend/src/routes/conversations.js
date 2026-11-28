@@ -11,7 +11,7 @@ import { mediaUrl } from '../lib/shape.js';
 import {
   groupContext, permissionsFor, systemMessage, settingsOf, touchPresence, presenceShape, receiptsFor, markDelivered, typingIn, RANK, addMembersTo,
 } from '../lib/chatGroups.js';
-import { assertCanStartDm, useSlotForFirstMessage } from '../lib/chatLimits.js'; // CHAT LIMITS (client #27): free users start ≤ 5 platform chats
+import { assertCanStartDm, useSlotForFirstMessage, freeConnectionAd } from '../lib/chatLimits.js'; // CHAT LIMITS (client #27): free users start ≤ 5 platform chats
 import { firstLinkUrl, cachedPreview, scheduleLinkPreview } from '../lib/linkPreviews.js'; // CHAT GAPS: link preview cards
 import { mutedSql } from '../lib/chatMute.js'; // CHAT GAPS: timed mute (expiry honoured everywhere)
 import { broadcastChange } from '../lib/messages.js';
@@ -213,7 +213,7 @@ conversations.post('/conversations/dm', async (c) => {
   }
 
   // CHAT LIMITS: a free user with no free slot left can't open a NEW chat with a non-invited user (403 CHAT_LIMIT_REACHED)
-  await assertCanStartDm(c.env, me, targetUserId, null);
+  const slotNeedInfo = await assertCanStartDm(c.env, me, targetUserId, null);
 
   // Create new DM conversation
   const conv = await one(c.env, `INSERT INTO conversations (kind) VALUES ('dm') RETURNING *`);
@@ -230,6 +230,9 @@ conversations.post('/conversations/dm', async (c) => {
     id: conv.id,
     isNew: true,
     isRequest,
+    // FREE CONNECTION ADS (client, 28 Nov): a new chat that uses one of the free platform slots → the app plays an ad.
+    // Never for invited / @username contacts, replies, Plus members or admins (slotNeed says no slot is needed there).
+    freeConnection: freeConnectionAd(c.env) && !!(slotNeedInfo && slotNeedInfo.needsSlot && !slotNeedInfo.viaPass),
     otherFollowsMe: !!otherFollowsMe,
     iFollowOther: !!iFollowOther,
     canMessage: true,

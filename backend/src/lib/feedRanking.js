@@ -2,7 +2,9 @@
 //   - Topics: a fixed catalogue (TOPICS). Posts get topics at publish time (tagPost: kind, passage, category,
 //     hashtags and a cheap keyword map). Users pick interests at sign-up or in Profile (routes/personalisation.js).
 //   - Score (SQL, one query over a bounded candidate pool): relevance (topic overlap with interests), social
-//     (followed author), affinity (my reactions/comments on this author), quality (engagement rate with time decay),
+//     (followed author), relationships (people I chat with, Find Love matches, prayer bonds: viewerSignals), activity
+//     (topics from my prayers, books and engagement), newcomers (new members' posts get a small lift), affinity (my
+//     reactions/comments on this author), quality (engagement rate with time decay),
 //     locality (same country / city / church), freshness (recency decay) and a per-user seeded jitter so two users
 //     never get the same order.
 //   - Arrangement (pure JS, arrangeFeed): a sliding-window per-author cap, a content-type mix, and ~explorePct of
@@ -12,6 +14,7 @@
 // Weights and limits are admin-editable: registerConfig 'feed_ranking' (Admin > Wallets & payments > Settings).
 import { q } from './db.js';
 import { getConfig, registerConfig } from './wallet.js';
+import { BOOK_CATALOGUE } from './bookCatalogue.js';
 
 export const TOPICS = [
   { id: 'prayer', label: 'Prayer' },
@@ -79,7 +82,13 @@ export const FEED_RANKING_DEFAULTS = {
   pool_days: 14,              // candidate pool: posts from the last N days ...
   evergreen_max: 100,         // ... plus this many top older posts by engagement ...
   pool_max: 500,              // ... and at most this many candidates are scored
-  weights: { relevance: 3, social: 4, affinity: 0.5, quality: 4, locality: 1, freshness: 3, jitter: 1.5 },
+  weights: {
+    relevance: 3, social: 4, affinity: 0.5, quality: 4, locality: 1, freshness: 3, jitter: 1.5,
+    // RELATIONSHIPS & ACTIVITY (client, 28 Nov): people you chat with, matched with in Find Love, or pray with
+    // (you prayed for their prayer, or they prayed for yours), what you pray about and read, and a small lift for
+    // new members so their first posts are seen.
+    chat: 3, dating: 2, prayer: 2, activity: 1.5, newcomer: 1,
+  },
 };
 const WEIGHT_KEYS = Object.keys(FEED_RANKING_DEFAULTS.weights);
 const inRange = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -105,6 +114,8 @@ export async function feedRankingConfig(env) {
 // The candidate pool, scored in SQL. Parameters:
 // $1 viewer  $2 interests  $3 country  $4 city  $5 church  $6 snapshot  $7 pool_days  $8 evergreen  $9 pool_max
 // $10..$16 weights (relevance, social, affinity, quality, locality, freshness, jitter)  $17 decay  $18 quality decay
+// $19 videos only  $20 chat partners  $21 dating matches  $22 prayer bonds  $23 activity topics  $24..$28 weights (chat,
+// dating, prayer, activity, newcomer)
 const POOL_SQL = `
 WITH cand AS (
   SELECT p.id, p.author_id, p.kind, p.likes_count, p.comments_count, p.views_count, p.video_plays_count,
@@ -114,7 +125,12 @@ WITH cand AS (
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1::uuid AND f.followee_id = p.author_id) AS followed,
     (SELECT count(*)::int FROM reactions r JOIN posts pp ON pp.id = r.post_id WHERE r.user_id = $1::uuid AND pp.author_id = p.author_id)
       + (SELECT count(*)::int FROM comments c JOIN posts pp ON pp.id = c.post_id WHERE c.author_id = $1::uuid AND pp.author_id = p.author_id) AS aff_n,
-    GREATEST(EXTRACT(EPOCH FROM ($6::timestamptz - p.created_at)) / 3600.0, 0) AS age_h
+    GREATEST(EXTRACT(EPOCH FROM ($6::timestamptz - p.created_at)) / 3600.0, 0) AS age_h,
+    (p.author_id = ANY($20::uuid[])) AS chatted,
+    (p.author_id = ANY($21::uuid[])) AS dated,
+    (p.author_id = ANY($22::uuid[])) AS prayed_with,
+    (SELECT count(*)::int FROM unnest(p.topics) t WHERE t = ANY($23::text[]) AND NOT (t = ANY($2::text[]))) AS act_overlap,
+    (u.created_at > $6::timestamptz - interval '30 days' AND p.author_id <> $1::uuid) AS newcomer
   FROM posts p JOIN users u ON u.id = p.author_id
   WHERE NOT p.removed AND p.pinned_at IS NULL AND NOT u.banned AND p.created_at <= $6::timestamptz
     AND (p.video_uid IS NULL OR p.video_status = 'ready' OR p.author_id = $1::uuid)
@@ -126,7 +142,7 @@ WITH cand AS (
       OR p.id IN (SELECT e.id FROM posts e WHERE NOT e.removed AND e.pinned_at IS NULL AND e.created_at < $6::timestamptz - make_interval(days => $7::int)
                   ORDER BY (e.likes_count + e.comments_count) DESC, e.id LIMIT $8::int))
 )
-SELECT id, author_id AS author, overlap, followed, aff_n, has_media,
+SELECT id, author_id AS author, overlap, followed, aff_n, has_media, chatted, dated, prayed_with,
   (video_uid IS NOT NULL OR video_url IS NOT NULL OR has_embed) AS is_video, (kind = 'Prayer') AS is_prayer,
   (
     $10::float8 * LEAST(overlap, 3)
@@ -137,6 +153,8 @@ SELECT id, author_id AS author, overlap, followed, aff_n, has_media,
                      + (COALESCE(a_church, '') <> '' AND a_church = $5::text)::int * 0.5)
     + $15::float8 * exp(-age_h / $17::float8)
     + $16::float8 * ((('x' || substr(md5(id::text || $1::uuid::text), 1, 8))::bit(32)::bigint)::float8 / 4294967296.0)
+    + $24::float8 * chatted::int + $25::float8 * dated::int + $26::float8 * prayed_with::int
+    + $27::float8 * LEAST(act_overlap, 2) + $28::float8 * newcomer::int
   ) AS score
 FROM cand
 ORDER BY score DESC, id DESC
@@ -145,12 +163,65 @@ LIMIT $9::int`;
 /** Candidate pool for one viewer, best first. `snapshot` is an ISO time; scores are computed as of it. */
 export async function scoredPool(env, viewerId, { interests = [], country = '', city = '', church = '' }, snapshot, cfg, { videosOnly = false } = {}) {
   const w = cfg.weights;
+  const sig = await viewerSignals(env, viewerId);
   return q(env, POOL_SQL, [viewerId, interests || [], country || '', city || '', church || '', snapshot, cfg.pool_days, cfg.evergreen_max, cfg.pool_max,
-    w.relevance, w.social, w.affinity, w.quality, w.locality, w.freshness, w.jitter, cfg.decay_hours, cfg.quality_decay_hours, !!videosOnly]);
+    w.relevance, w.social, w.affinity, w.quality, w.locality, w.freshness, w.jitter, cfg.decay_hours, cfg.quality_decay_hours, !!videosOnly,
+    sig.chat, sig.dating, sig.prayer, sig.activityTopics, w.chat || 0, w.dating || 0, w.prayer || 0, w.activity || 0, w.newcomer || 0]);
+}
+
+// Book sections → feed topics (what someone reads says what they care about)
+const BOOK_SECTION_TOPICS = {
+  devotionals: 'devotionals', 'prayer-books': 'prayer', 'bible-commentaries': 'bible-study', 'bible-study': 'bible-study',
+  discipleship: 'christian-living', 'christian-living': 'christian-living', 'spiritual-growth': 'christian-living',
+  theology: 'bible-study', 'christian-biography': 'testimonies', 'martyrs-church-history': 'testimonies', 'church-history': 'testimonies',
+};
+
+/**
+ * RELATIONSHIPS & ACTIVITY (client, 28 Nov): who the viewer is close to and what they do, as ranking inputs.
+ *   chat    people the viewer has written to in a one-to-one chat
+ *   dating  active Find Love matches
+ *   prayer  people whose prayer the viewer prayed for or lit a candle for, and people who prayed for the viewer's prayers
+ *   activityTopics  topics inferred from behaviour: raising prayers → prayer; books read → their sections' topics;
+ *                   the topics of posts the viewer reacted to or commented on in the last 60 days (top 3)
+ * Each list is bounded. Every query is independent and cheap (indexed by user).
+ */
+export async function viewerSignals(env, viewerId) {
+  const ids = (rows) => rows.map((r) => r.id).filter(Boolean);
+  const safe = (p) => p.catch(() => []);
+  const [chat, dating, prayer, raised, books, engaged] = await Promise.all([
+    safe(q(env, `SELECT DISTINCT o.user_id AS id FROM conversation_members m
+      JOIN conversations cv ON cv.id = m.conversation_id AND cv.kind = 'dm'
+      JOIN conversation_members o ON o.conversation_id = m.conversation_id AND o.user_id <> m.user_id
+      WHERE m.user_id = $1 AND EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation_id AND x.sender_id = $1)
+      LIMIT 300`, [viewerId])),
+    safe(q(env, `SELECT CASE WHEN user_a = $1 THEN user_b ELSE user_a END AS id FROM dating_matches
+      WHERE status = 'active' AND (user_a = $1 OR user_b = $1) LIMIT 300`, [viewerId])),
+    safe(q(env, `SELECT DISTINCT id FROM (
+        SELECT p.author_id AS id FROM prayers p WHERE NOT p.anonymous AND p.id IN (
+          SELECT prayer_id FROM prayer_intercessions WHERE user_id = $1 UNION SELECT prayer_id FROM prayer_candles WHERE user_id = $1)
+        UNION
+        SELECT i.user_id AS id FROM prayer_intercessions i JOIN prayers p ON p.id = i.prayer_id WHERE p.author_id = $1
+      ) s WHERE id <> $1 LIMIT 300`, [viewerId])),
+    safe(q(env, `SELECT count(*)::int AS n FROM prayers WHERE author_id = $1 AND created_at > now() - interval '120 days'`, [viewerId])),
+    safe(q(env, 'SELECT book_id FROM book_progress WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 30', [viewerId])),
+    safe(q(env, `SELECT t, count(*)::int AS n FROM (
+        SELECT p.topics FROM reactions r JOIN posts p ON p.id = r.post_id WHERE r.user_id = $1 AND r.created_at > now() - interval '60 days'
+        UNION ALL
+        SELECT p.topics FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.author_id = $1 AND c.created_at > now() - interval '60 days'
+      ) s, unnest(s.topics) t GROUP BY t ORDER BY n DESC, t LIMIT 3`, [viewerId])),
+  ]);
+  const topics = new Set();
+  if (raised[0] && raised[0].n > 0) topics.add('prayer');
+  for (const b of books) {
+    const book = BOOK_CATALOGUE.find((x) => x.id === b.book_id);
+    for (const s of (book && book.sections) || []) if (BOOK_SECTION_TOPICS[s]) topics.add(BOOK_SECTION_TOPICS[s]);
+  }
+  for (const e of engaged) if (TOPIC_IDS.includes(e.t)) topics.add(e.t);
+  return { chat: ids(chat), dating: ids(dating), prayer: ids(prayer), activityTopics: [...topics].slice(0, 8) };
 }
 
 const typeOf = (r) => (r.is_video ? 'video' : r.is_prayer ? 'prayer' : r.has_media ? 'image' : 'text');
-const isExplore = (r) => !r.followed && r.aff_n === 0 && r.overlap === 0;
+const isExplore = (r) => !r.followed && r.aff_n === 0 && r.overlap === 0 && !r.chatted && !r.dated && !r.prayed_with;
 
 /**
  * Orders the scored pool for display (pure). Rows must be sorted best first.

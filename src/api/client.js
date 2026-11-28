@@ -2,7 +2,7 @@
 // request(method, path, body, opts) → parsed JSON. Non-2xx responses throw an ApiError carrying the
 // server's `{ error, code }` (plus `status`); network failures throw code 'NETWORK'.
 import { Platform } from 'react-native';
-import { notifyChatLimit } from './chatLimitEvents'; // CHAT LIMITS: 403 CHAT_LIMIT_REACHED → upgrade / invite prompt
+import { notifyChatLimit, notifyFreeConnection } from './chatLimitEvents'; // CHAT LIMITS: 403 CHAT_LIMIT_REACHED → upgrade / invite prompt
 
 export class ApiError extends Error {
   constructor(message, { code = 'ERROR', status = 0, data = null } = {}) {
@@ -68,6 +68,8 @@ export function createRequest({ apiUrl, getToken, devUser }) {
       if (data && data.code === 'CHAT_LIMIT_REACHED') notifyChatLimit(data); // CHAT LIMITS (client #27)
       throw new ApiError(msg, { code: (data && data.code) || `HTTP_${res.status}`, status: res.status, data });
     }
+    // FREE CONNECTION ADS: a new free platform chat was opened → the ad host plays one interstitial
+    if (method === 'POST' && path === '/conversations/dm' && data && data.freeConnection) notifyFreeConnection(data);
     return data;
   }
 

@@ -15,7 +15,7 @@ test('every book sits in known sections and carries a public-domain licence line
 });
 
 test('Gutenberg numbers and book ids are unique', () => {
-  const nums = BOOK_CATALOGUE.map((b) => b.gutenbergId);
+  const nums = BOOK_CATALOGUE.filter((b) => b.gutenbergId).map((b) => b.gutenbergId); // CCEL books have a ccelPath instead
   const ids = BOOK_CATALOGUE.map((b) => b.id);
   assert.equal(new Set(nums).size, nums.length);
   assert.equal(new Set(ids).size, ids.length);
