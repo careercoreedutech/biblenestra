@@ -1,4 +1,5 @@
 import { isDarkScheme } from '../design/palette'; // Black theme: inverted chips turn orange
+import { chromeShown, onChromeScroll, useBottomInset } from '../ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
 import React, { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } from 'react';
 import {
   Animated,
@@ -640,10 +641,11 @@ export default function SocialsScreen({ params }) {
   const [videosChrome, setVideosChrome] = useState(true);
   const feedScroll = useRef(new Animated.Value(0)).current;
   const feedHeaderY = useMemo(() => {
+    // AUTO-HIDING NAVIGATION: the header follows the shared show/hide value (src/ui/chrome.js), in step with the tab bar
     const h = Math.max(1, headerH);
-    const y = feedScroll.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: 'clamp' });
-    return Animated.diffClamp(y, 0, h).interpolate({ inputRange: [0, h], outputRange: [0, -h], extrapolate: 'clamp' });
+    return chromeShown.interpolate({ inputRange: [0, 1], outputRange: [-(h + 16), 0] });
   }, [headerH]);
+  const dockH = useBottomInset(); // the floating tab bar's height: the feed and the + button stay clear of it
   const videoHeaderY = useRef(new Animated.Value(0)).current;
   const headerRef = useRef(null);
   // web: read the header height straight from the DOM too (onLayout can lag behind a re-layout)
@@ -1690,7 +1692,9 @@ export default function SocialsScreen({ params }) {
   const feedOnScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { y: feedScroll } } }], {
     useNativeDriver: ND,
     listener: (e) => {
-      scrollY.current = e.nativeEvent.contentOffset.y;
+      const n = e.nativeEvent;
+      scrollY.current = n.contentOffset.y;
+      onChromeScroll(n.contentOffset.y, n.contentSize && n.contentSize.height, n.layoutMeasurement && n.layoutMeasurement.height); // AUTO-HIDE
       H.current.pickVisibleVideo();
     },
   }), [feedScroll]);
@@ -1783,7 +1787,7 @@ export default function SocialsScreen({ params }) {
           ListEmptyComponent={emptyView}
           ListFooterComponent={footer}
           style={{ flex: 1, backgroundColor: colors.screen }}
-          contentContainerStyle={[styles.feedContent, { paddingTop: headerH }]}
+          contentContainerStyle={[styles.feedContent, { paddingTop: headerH, paddingBottom: 28 + (routeMode ? 0 : dockH) }]}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
           onScroll={feedOnScroll}
@@ -1961,9 +1965,12 @@ export default function SocialsScreen({ params }) {
 
           {/* Floating create (design .floating-round) — Feed only; Videos keeps its own controls */}
           {segment === 'feed' ? (
-            <PressScale onPress={() => openComposer('text')} scaleTo={0.9} style={styles.floatingCreate} accessibilityLabel="Create post">
-              <Icon name="plus" size={22} color={WHITE} strokeWidth={2.4} />
-            </PressScale>
+            // AUTO-HIDING NAVIGATION: sits above the floating tab bar and slides down with it
+            <Animated.View pointerEvents="box-none" style={[styles.floatingWrap, { bottom: (routeMode ? 0 : dockH) + 20 }, !routeMode && { transform: [{ translateY: chromeShown.interpolate({ inputRange: [0, 1], outputRange: [dockH, 0] }) }] }]}>
+              <PressScale onPress={() => openComposer('text')} scaleTo={0.9} style={styles.floatingCreate} accessibilityLabel="Create post">
+                <Icon name="plus" size={22} color={WHITE} strokeWidth={2.4} />
+              </PressScale>
+            </Animated.View>
           ) : null}
         </>
       ) : null}
@@ -2331,10 +2338,8 @@ const styles = StyleSheet.create({
   headerEyebrow: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.3, textTransform: 'uppercase', color: colors.goldLight, marginBottom: 1 },
   headerTitle: { fontFamily: fonts.display, fontSize: 24, lineHeight: 28, letterSpacing: -0.5, color: colors.nightFg },
   headerSubtitle: { fontFamily: 'DMSans-Bold', fontSize: 9, letterSpacing: 1.3, textTransform: 'uppercase', color: colors.muted, marginBottom: 2 },
+  floatingWrap: { position: 'absolute', right: 20, zIndex: 50 },
   floatingCreate: {
-    position: 'absolute',
-    right: 20,
-    bottom: 96,
     width: 48,
     height: 48,
     borderRadius: 17,
@@ -2384,7 +2389,7 @@ const styles = StyleSheet.create({
   segTextLightOn: { color: colors.primary, fontWeight: '800' },
 
   // ─── Light feed ─────────────────────────────────────────────
-  feedContent: { paddingBottom: 28 },
+  feedContent: {},
   chipRow: { gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
   chip: {
     height: 34,

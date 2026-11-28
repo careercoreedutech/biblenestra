@@ -1,6 +1,7 @@
+import { chromeShown, chromeScrollHandler, useBottomInset } from '../ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
 import { isDarkScheme } from '../design/palette';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, Image, TextInput, ImageBackground, Share, Platform } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, Image, TextInput, ImageBackground, Share, Platform } from 'react-native';
 import { PressScale, FadeInUp, ScaleIn, Pop, Burst, Pulse, LiveRing, AnimatedNumber, AnimatedBar, AnimatedModal } from '../components/Motion';
 import AskBar from '../components/AskBar';
 import { Icon } from '../components/Icons';
@@ -89,6 +90,18 @@ function CrownGlyph({ size = 20, color = '#FFFFFF' }) {
 
 
 export default function DiscoverScreen() {
+  const [topH, setTopH] = useState(0); // AUTO-HIDING NAVIGATION: the floating top bar's height
+  const dockH = useBottomInset();
+  const topRef = useRef(null);
+  // web: read the top bar's height straight from the DOM too (onLayout can lag behind a re-layout), as Socials does
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    try {
+      const n = topRef.current;
+      const h = n && n.getBoundingClientRect ? Math.round(n.getBoundingClientRect().height) : 0;
+      if (h && Math.abs(h - topH) > 1) setTopH(h);
+    } catch (e) { /* ignore */ }
+  });
   const nav = useNav();
   const toast = useToast();
   const nar = useNarration();
@@ -356,8 +369,13 @@ export default function DiscoverScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Header: PageHeader "Discover" with search, coin chip and profile on the right */}
-      <View style={styles.discoverTopBar}>
+      {/* Header: PageHeader "Discover" with search, coin chip and profile on the right.
+          AUTO-HIDING NAVIGATION: it floats over the page and slides up / back with the tab bar (src/ui/chrome.js). */}
+      <Animated.View
+        ref={topRef}
+        onLayout={(e) => { const hh = Math.round(e.nativeEvent.layout.height); if (hh && Math.abs(hh - topH) > 1) setTopH(hh); }}
+        style={[styles.discoverTopBar, styles.discoverTopFloat, { transform: [{ translateY: chromeShown.interpolate({ inputRange: [0, 1], outputRange: [-((topH || 240) + 16), 0] }) }] }]}
+      >
         <PageHeader
           title="Discover"
           subtitle="Everything in one place"
@@ -411,18 +429,20 @@ export default function DiscoverScreen() {
             </Grad>
           </Tap>
         </View>
-      </View>
+      </Animated.View>
 
       {discoverTab === 'love' ? (
         // FIND LOVE: the real experience (screens/FindLoveScreens.js). Its card stack owns horizontal swipes, so the
         // tab-switch swipe isn't attached here — tap the toggle to go back to Memberships.
-        <View style={{ flex: 1 }}><FindLoveTab nav={nav} /></View>
+        <View style={{ flex: 1, paddingTop: topH }}><FindLoveTab nav={nav} /></View>
       ) : (
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 96 }}
+        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 16 + topH, paddingBottom: 28 + dockH }}
         showsVerticalScrollIndicator={false}
+        onScroll={chromeScrollHandler}
+        scrollEventThrottle={16}
         {...swipe.panHandlers}
       >
         {/* KINGDOM SPACE banner (design .explore-banner) */}
@@ -2614,6 +2634,7 @@ const styles = StyleSheet.create({
   hScroll: { gap: 12, paddingHorizontal: 18, paddingTop: 2, paddingBottom: 8 },
 
   // ---- Discover header
+  discoverTopFloat: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 20 }, // AUTO-HIDING NAVIGATION
   discoverTopBar: {
     backgroundColor: colors.screen,
     borderBottomWidth: StyleSheet.hairlineWidth,

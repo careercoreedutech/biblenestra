@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Dimensions, Easing, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { StoreProvider, useStore } from './src/store';
@@ -53,6 +53,7 @@ import JourneyHomeScreen, { JourneySetupScreen } from './src/screens/JourneyScre
 import { JourneyGroupsScreen, JourneyGroupScreen } from './src/screens/JourneyGroupScreens'; // MY SCRIPTURE JOURNEY: community goals
 import { useSocialsDark, useSocialsImmersive } from './src/ui/chrome';
 import { useBibleImmersive } from './src/ui/chrome'; // BIBLE FULL SCREEN: reader hides the tab bar
+import { chromeShown, resetChrome, setBottomInset } from './src/ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
 import ExegesisScreen from './src/screens/ExegesisScreen'; // EXEGESIS: one-tap structured exegesis
 import JobsScreen from './src/screens/JobsScreen';
 import { PriestsScreen, PriestProfileScreen, PriestApplyScreen, CareInboxScreen } from './src/screens/CareNetworkScreens'; // CARE NETWORK: Talk to a Priest / Talk to an Apostle
@@ -249,6 +250,12 @@ function Root() {
   const socialsImmersive = useSocialsImmersive(); // Videos section: hide the tab bar + mini-player
   const bibleImmersive = useBibleImmersive(); // BIBLE FULL SCREEN: tab bar slides away while reading
   const [tab, setTab] = useState('Today');
+  // AUTO-HIDING NAVIGATION: tab bar height (the dock's travel) and the bottom safe area; bars come back on every tab
+  // change and whenever a screen is pushed or popped
+  const safeInsets = useSafeAreaInsets();
+  const [tabBarH, setTabBarH] = useState(84);
+  const navDepth = nav.stack.length;
+  useEffect(() => { resetChrome(); }, [tab, navDepth]);
   // Scripture pop-ups: keep the next couple of days scheduled; open the verse when one is tapped
   useScripturePop(ready ? state.scripturePop : null, nav);
   // INTERSTITIAL BREAKS (dev update v1, item 4): foreground-time break after the admin interval; held back on reading/recording/prayer/checkout screens
@@ -338,6 +345,10 @@ function Root() {
   const variant = isSocials ? 'dark' : reader && reader.key !== 'paper' ? reader.key : 'light';
   const lightStatus = isSocials || (reader && reader.dark) || isDarkScheme();
   const immersive = socialsImmersive && tab === 'Socials' && !top;
+  // AUTO-HIDING NAVIGATION: how far the dock travels to leave the screen (the tab bar plus the bottom safe-area strip
+  // when this SafeAreaView pads the bottom edge, so no sliver of the bar stays visible)
+  const padsBottom = !(isSocials && !socialRoute && !immersive);
+  const dockInset = padsBottom ? safeInsets.bottom : 0;
   // (a pushed Socials/Feed route keeps the dark chrome; the tab bar is hidden under pushed routes anyway)
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: pageBg }]} edges={isSocials && !socialRoute && !immersive ? ['top'] : ['top', 'bottom']}>
@@ -347,9 +358,27 @@ function Root() {
           {layers}
         </KeyboardAvoidingView>
         <JourneyRoot />{/* MY SCRIPTURE JOURNEY: reminders plan, queue flush, achievement celebrations (renders nothing until one is due) */}
-        {!immersive && !(top && top.name === 'Bible') ? <MiniPlayer bg={top ? colors.screen : pageBg} /> : null}
-        {(tab === 'Bible' && !top) || (top && top.name === 'Bible') ? <LibraryMiniBar bg={pageBg} /> : null}{/* MEDIA LIBRARY: library audio keeps its bar in the Bible reader */}
-        {!top && !immersive ? <TabBar active={tab} variant={variant} hidden={tab === 'Bible' && bibleImmersive} onCreate={() => nav.push('FindLoveHub')} onChange={(t) => { nav.reset(); setTab(t); }} /> : null}
+        {!top && !immersive ? (
+          // AUTO-HIDING NAVIGATION (X-style): on the four tabs the mini-player and the tab bar float over the page in one
+          // dock. Scrolling down slides the tab bar away (the mini-player follows it to the bottom edge), scrolling up or
+          // stopping brings it back (src/ui/chrome.js). Tab screens pad their content by the dock's height (useBottomInset).
+          <Animated.View
+            pointerEvents="box-none"
+            onLayout={(e) => setBottomInset(e.nativeEvent.layout.height)}
+            style={[styles.dock, { transform: [{ translateY: chromeShown.interpolate({ inputRange: [0, 1], outputRange: [tabBarH + dockInset, 0] }) }] }]}
+          >
+            <MiniPlayer bg={pageBg} />
+            {tab === 'Bible' ? <LibraryMiniBar bg={pageBg} /> : null}
+            <View onLayout={(e) => { const hh = Math.round(e.nativeEvent.layout.height); if (hh && hh !== tabBarH) setTabBarH(hh); }}>
+              <TabBar active={tab} variant={variant} hidden={tab === 'Bible' && bibleImmersive} onCreate={() => nav.push('FindLoveHub')} onChange={(t) => { nav.reset(); setTab(t); }} />
+            </View>
+          </Animated.View>
+        ) : (
+          <>
+            {!immersive && !(top && top.name === 'Bible') ? <MiniPlayer bg={top ? colors.screen : pageBg} /> : null}
+            {top && top.name === 'Bible' ? <LibraryMiniBar bg={pageBg} /> : null}{/* MEDIA LIBRARY: library audio keeps its bar in the Bible reader */}
+          </>
+        )}
         <NowPlayingSheet />
         {onboardedAtLaunch.current ? <EngagementPopup /> : null}{/* not on the very first launch: new users reach Today in few taps */}
         <ChatLimitHost />{/* CHAT LIMITS: subscription prompt when a free user hits the 5-chat limit */}
@@ -395,6 +424,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 }, // AUTO-HIDING NAVIGATION: floats over the page
   layerShadow: Platform.select({
     web: { boxShadow: '-8px 0 24px rgba(21,23,43,0.14)' },
     default: { shadowColor: '#000000', shadowOffset: { width: -6, height: 0 }, shadowOpacity: 0.14, shadowRadius: 16, elevation: 12 },

@@ -1,3 +1,4 @@
+import { chromeScrollHandler, useBottomInset } from '../ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
 import { isDarkScheme } from '../design/palette';
 // Today — rebuilt in the Figma "Project Document Analysis" design (src/design/sanctuary.js), on real data:
 // greeting, verse of the day (Daily Bread), the streak, the four-step daily rhythm, shortcuts, the daily
@@ -28,6 +29,7 @@ import { d, df, k, images, fillImage, gradients, Grad, Tap, Eyebrow, PageHeader,
 const STEP_LABEL = { verse: 'Verse', reading: 'Reading', prayer: 'Prayer', reflect: 'Reflect' };
 
 export default function TodayScreen() {
+  const dockH = useBottomInset(); // AUTO-HIDING NAVIGATION: room for the floating tab bar under the last card
   const { state, dispatch } = useStore();
   const nav = useNav();
   const toast = useToast();
@@ -91,7 +93,7 @@ export default function TodayScreen() {
 
   return (
     <View style={k.screen}>
-      <ScrollView contentContainerStyle={[k.scroll, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[k.scroll, { paddingBottom: 24 + dockH }]} showsVerticalScrollIndicator={false} onScroll={chromeScrollHandler} scrollEventThrottle={16}>{/* AUTO-HIDING NAVIGATION */}
         <PageHeader title={<>{greeting}, <Text style={{ color: d.plum }}>{name}</Text></>} subtitle={today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })} />
 
         <PortfolioEntryCard />

@@ -2,6 +2,7 @@
 // search entry, "Continue reading" (state.lastPosition), translation chips + Compare, the 66 books with
 // Old / New Testament tabs (real book metadata), Beyond the 66, and the study tools.
 // Tapping a book or Continue opens the reader (BibleScreen) pushed on top of this screen.
+import { chromeScrollHandler, useBottomInset } from '../ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
 import React, { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +26,7 @@ const TESTAMENTS = [
 ];
 
 export default function BibleHomeScreen() {
+  const dockH = useBottomInset(); // AUTO-HIDING NAVIGATION: room for the floating tab bar under the last card
   const { state, dispatch } = useStore();
   const nav = useNav();
   const toast = useToast();
@@ -77,7 +79,7 @@ export default function BibleHomeScreen() {
 
   return (
     <View style={k.screen}>
-      <ScrollView ref={scrollRef} contentContainerStyle={[k.scroll, { paddingBottom: 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[k.scroll, { paddingBottom: 24 + dockH }]} showsVerticalScrollIndicator={false} onScroll={chromeScrollHandler} scrollEventThrottle={16}>{/* AUTO-HIDING NAVIGATION */}
         <PageHeader
           title="The Bible"
           subtitle="Sacred scripture"
