@@ -9,7 +9,9 @@
 import { registerConfig, getConfig } from './wallet.js';
 
 export const DEFAULT_AD_EXTRAS = Object.freeze({
-  plansPage: { enabled: true, frequency: 'launch' }, // 'launch' = every cold start, 'daily' = once per calendar day
+  // 'launch' = every cold start, 'daily' = once per calendar day. onResume (client, 28 Nov): also when someone leaves
+  // the app and comes back after at least resumeAfterSec seconds (never on a return from Paystack or another checkout).
+  plansPage: { enabled: true, frequency: 'launch', onResume: true, resumeAfterSec: 60 },
   extraBooks: { enabled: true, minGapSeconds: 5, onOpen: true, onChapter: true },
   houseSkipAfterSec: 5, // countdown before a house ad can be closed
 });
@@ -27,7 +29,8 @@ export function checkAdExtras(v) {
   if (!isObj(v)) return false;
   const p = v.plansPage;
   const e = v.extraBooks;
-  if (p !== undefined && (!isObj(p) || !optBool(p.enabled) || (p.frequency !== undefined && !['launch', 'daily'].includes(p.frequency)))) return false;
+  if (p !== undefined && (!isObj(p) || !optBool(p.enabled) || (p.frequency !== undefined && !['launch', 'daily'].includes(p.frequency))
+    || !optBool(p.onResume) || (p.resumeAfterSec !== undefined && !whole(p.resumeAfterSec, 0, 86400)))) return false;
   if (e !== undefined && (!isObj(e) || !optBool(e.enabled) || !optBool(e.onOpen) || !optBool(e.onChapter)
     || (e.minGapSeconds !== undefined && !whole(e.minGapSeconds, 0, 600)))) return false;
   if (v.houseSkipAfterSec !== undefined && !whole(v.houseSkipAfterSec, 0, 30)) return false;

@@ -10,6 +10,7 @@
 //
 // The member's card details only ever go to Paystack's page. Nothing is granted by the app: the server verifies with
 // Paystack first, and only once.
+import { markExternalTrip, endExternalTrip } from '../ads/plansGate'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -38,6 +39,8 @@ export async function payWithPaystack(api, start, { email = null, onOpened = nul
   if (!r || !r.checkout) return { status: 'success', result: r };
   const { reference, url } = r.checkout;
   if (onOpened) onOpened(reference);
+  markExternalTrip(); // PLANS ON RETURN: coming back from the card page must not open the Plans page
+  try {
   if (Platform.OS === 'web') {
     // a new tab; keep checking for up to 4 minutes while the member pays there
     if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
@@ -48,6 +51,9 @@ export async function payWithPaystack(api, start, { email = null, onOpened = nul
   // the page closed (paid, cancelled or the member went back): give Paystack a few seconds to confirm
   const p = await poll(api, reference, { tries: 8, every: 1500 });
   return { status: p ? p.status : 'pending', payment: p, reference, result: r };
+  } finally {
+    endExternalTrip();
+  }
 }
 
 /** Plain-language result line for a checkout sheet. */

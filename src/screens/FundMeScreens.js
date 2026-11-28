@@ -4,6 +4,7 @@ import { isDarkScheme } from '../design/palette';
 // preview, submit for review) and the organiser's donations list.
 // Online: data from the Worker via ../api/fundme. Local mode: an on-device demo with sample fundraisers.
 // Look: the Figma design's Fund Me screens (FundMeHub, FundMeCreate, FundMeDetail) on the sanctuary kit.
+import { markExternalTrip, endExternalTrip } from '../ads/plansGate'; // PLANS ON RETURN
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Share, Text, TextInput, View } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -455,7 +456,8 @@ export function FundraiserScreen({ params = {} }) {
         return;
       }
       const check = watchDonation(f.slug, r.donationId);
-      await WebBrowser.openBrowserAsync(r.checkoutUrl);
+      markExternalTrip(); // PLANS ON RETURN: not after a donation checkout
+      try { await WebBrowser.openBrowserAsync(r.checkoutUrl); } finally { endExternalTrip(); }
       check(); // native: the browser was closed — check straight away
     } catch (e) {
       toast.show(errorMessage(e, 'Couldn’t start the donation'), { tone: 'error' });

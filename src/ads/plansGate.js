@@ -2,8 +2,8 @@
 // Shown to signed-in users without an active Plus subscription. Admin switch and frequency come from GET /ads/config →
 // extras.plansPage (registerConfig 'ad_extras'): frequency 'launch' = every cold start, 'daily' = once per calendar day.
 // A launch opened by a deep link or a notification skips the page for that launch. Never shown to Plus members.
-import { useEffect, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getExtras, waitAdsConfig } from './remote';
 
@@ -50,4 +50,42 @@ export function usePlansLaunchGate({ ready, onboarded, signedIn, premium }) {
     return () => { alive = false; };
   }, [ready, onboarded, signedIn, premium, decision]);
   return decision;
+}
+
+// ─── PLANS PAGE ON RETURN (client, 28 Nov: "when a person goes out and comes back, he should see the subscription page")
+// When the app comes back to the foreground after at least extras.plansPage.resumeAfterSec seconds away (default 60),
+// a signed-in member without Plus sees the Plans page again; "Continue free" plays one ad (App.js). Never on a return
+// from a Paystack (or other) checkout: those flows call markExternalTrip() before leaving and endExternalTrip() after.
+let externalUntil = 0;
+/** A checkout or other flow is opening outside the app: the return must not show the Plans page. */
+export function markExternalTrip(ms = 30 * 60 * 1000) { externalUntil = Date.now() + ms; }
+/** The flow came back: returns count again (after a short grace, so the same return is still covered). */
+export function endExternalTrip() { externalUntil = Date.now() + 3000; }
+
+/** → [show, dismiss]. Watches the app going to the background and coming back. */
+export function usePlansResumeGate({ ready, onboarded, signedIn, premium }) {
+  const [show, setShow] = useState(false);
+  const leftAt = useRef(0);
+  const live = useRef({ ready, onboarded, signedIn, premium });
+  live.current = { ready, onboarded, signedIn, premium };
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'background' || next === 'inactive') {
+        if (!leftAt.current) leftAt.current = Date.now();
+        return;
+      }
+      if (next !== 'active') return;
+      const away = leftAt.current ? Date.now() - leftAt.current : 0;
+      leftAt.current = 0;
+      const s = live.current;
+      if (!s.ready || !s.onboarded || !s.signedIn || s.premium) return;
+      if (Date.now() < externalUntil) return; // back from a checkout or another flow that left the app on purpose
+      const cfg = getExtras().plansPage || {};
+      if (cfg.enabled === false || cfg.onResume === false) return;
+      const minAway = (Number.isFinite(cfg.resumeAfterSec) ? cfg.resumeAfterSec : 60) * 1000;
+      if (away >= minAway) setShow(true);
+    });
+    return () => { if (sub && typeof sub.remove === 'function') sub.remove(); };
+  }, []);
+  return [show && !premium, () => setShow(false)];
 }

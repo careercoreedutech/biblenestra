@@ -14,7 +14,7 @@ import { ToastProvider } from './src/components/Toast';
 import { NarrationProvider } from './src/audio/Narration';
 import { AdsProvider, useAds } from './src/ads/Ads';
 import { useAdBreaks } from './src/ads/breaks'; // INTERSTITIAL BREAKS (dev update v1, item 4)
-import { usePlansLaunchGate, markPlansShown } from './src/ads/plansGate'; // AD NETWORKS: Plans page on every cold start (signed in, no Plus)
+import { usePlansLaunchGate, markPlansShown, usePlansResumeGate } from './src/ads/plansGate'; // AD NETWORKS: Plans page on every cold start (signed in, no Plus)
 import { AdsBridge } from './src/ads/AdsBridge'; // ADS: authenticated transport for ad event logging
 import { AuthGate } from './src/api/auth';
 import { IntroGate } from './src/screens/IntroScreens';
@@ -301,10 +301,21 @@ function Root() {
     plansBusy.current = true;
     markPlansShown();
     // "Continue free" (or close) → an interstitial through the ad chain, then the app continues
-    if (reason === 'free') { try { await ads.showInterstitial({ surface: 'other', placement: 'plans_exit', loadTimeoutMs: 8000 }); } catch (e) { /* no ad: continue */ } }
+    if (reason === 'free') { try { await ads.showInterstitial({ surface: 'other', placement: 'plans_exit', ignoreCaps: true, loadTimeoutMs: 8000 }); } catch (e) { /* no ad: continue */ } }
     dispatch({ type: 'set', patch: { plansSeen: true } });
     setPlansDone(true);
     plansBusy.current = false;
+  };
+  // PLANS ON RETURN (client, 28 Nov): back in the app after a while → the Plans page again, laid over the app so
+  // nothing the member was doing is lost; "Continue free" → one interstitial, then the app as they left it.
+  const [resumePlans, dismissResumePlans] = usePlansResumeGate({ ready, onboarded: !!state.onboarded, signedIn: !!chatPushApi.online, premium: !!state.premium });
+  const resumeBusy = useRef(false);
+  const onResumePlansDone = async (reason) => {
+    if (resumeBusy.current) return;
+    resumeBusy.current = true;
+    dismissResumePlans();
+    if (reason === 'free') { try { await ads.showInterstitial({ surface: 'other', placement: 'plans_exit', ignoreCaps: true, loadTimeoutMs: 8000 }); } catch (e) { /* no ad: continue */ } }
+    resumeBusy.current = false;
   };
   const plansPending = plansDecision === null && ready && !!state.onboarded && !!chatPushApi.online && !state.premium;
   if (!ready) return <SplashView />; // ONBOARDING: same logo splash while the saved state loads
@@ -383,6 +394,7 @@ function Root() {
         {onboardedAtLaunch.current ? <EngagementPopup /> : null}{/* not on the very first launch: new users reach Today in few taps */}
         <ChatLimitHost />{/* CHAT LIMITS: subscription prompt when a free user hits the 5-chat limit */}
         <MembershipWelcomeGate />{/* MEMBERSHIP GROUPS: a new member's welcome pop-up, once per group */}
+        {resumePlans ? <View style={styles.plansOverlay}><PlansGate onDone={onResumePlansDone} /></View> : null}
       </View>
     </SafeAreaView>
   );
@@ -425,6 +437,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0 }, // AUTO-HIDING NAVIGATION: floats over the page
+  plansOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 1000, elevation: 1000 }, // PLANS ON RETURN: over everything
   layerShadow: Platform.select({
     web: { boxShadow: '-8px 0 24px rgba(21,23,43,0.14)' },
     default: { shadowColor: '#000000', shadowOffset: { width: -6, height: 0 }, shadowOpacity: 0.14, shadowRadius: 16, elevation: 12 },
