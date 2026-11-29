@@ -27,6 +27,15 @@ export const youtubeEmbedSrc = (videoId) => `https://www.youtube.com/embed/${vid
 /** Facebook's official video plugin for the canonical video URL */
 export const facebookPluginSrc = (url) => `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(url)}&show_text=false`;
 
+/** Only Facebook's video plugin is sized to the frame; every other embed keeps its own address */
+export const isFacebookPluginSrc = (src) => /^https:\/\/www\.facebook\.com\/plugins\/video\.php\?/.test(String(src || ''));
+
+/** The same plugin address at the frame's measured width (16:9), so Facebook fills the box instead of being cropped */
+export const facebookPluginAt = (src, width) => {
+  const w = Math.round(width);
+  return `${src.replace(/&(width|height)=\d+/g, '')}&width=${w}&height=${Math.round((w * 9) / 16)}`;
+};
+
 /** Stored embed → the picture and title a card shows, whatever the provider */
 export function embedCard(embed) {
   if (!embed) return null;

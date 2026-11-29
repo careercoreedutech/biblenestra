@@ -7,21 +7,25 @@
 // Signed in:
 //   GET  /payments/paystack/:reference         status for the app's poll (re-verifies a pending payment)
 //   GET  /payments/paystack                    my recent Paystack payments
-//   GET  /plus                                 BibleNestra Plus plans, my plan, payment methods
-//   POST /plus/checkout { planId, email, provider: 'paystack'|'test' }   → { checkout: { reference, url } } | { plus } (test)
-//   POST /plus/cancel                          renewal off; Plus stays until the period ends
+//   GET  /plus                                 BibleNestra Plus: store plans + my plan (+ the store block), payment methods
+//   POST /plus/checkout { planId, email, provider: 'test' }   Paystack is OFF for Plus (409 PLUS_STORE_ONLY). Plus is
+//                                              bought through Google Play / the App Store: POST /plus/store/verify (routes/plusStore.js).
+//                                              'test' (admins and testers, WALLET_TEST_PURCHASES) still activates with no money.
+//   POST /plus/cancel                          Paystack Plus: renewal off, Plus stays until the period ends. Store Plus: 409
+//                                              STORE_MANAGED with the store's manage link (the stores handle cancelling).
 // Admin (/admin/api/paystack/*): overview + switch, payments (search, recheck), Plus plan prices.
 // Webhook: POST /webhooks/paystack (and the older /webhooks/fundme/paystack) live in routes/fundme.js and hand
 // non-donation charges to settlePayment().
 import { Hono } from 'hono';
 import { q, one } from '../lib/db.js';
-import { bad, body, notFound } from '../lib/http.js';
+import { ApiError, bad, body, notFound } from '../lib/http.js';
+import { liveStoreSub, plusStoreState, storeManageUrl } from '../lib/plusStore.js';
 import { audit, requireAdmin, registerAdminScript } from './admin.js';
 import { paystackConfigured, paystackTestMode, paystackPublicKey } from '../lib/paystack.js';
 import { getConfig, setConfig, rateLimit } from '../lib/wallet.js';
 import { testPurchaseAllowed } from '../lib/walletStore.js';
 import {
-  settlePayment, paymentStatus, paymentShape, paystackMethod, inAppEnabled, listPlusPlans, livePlus, plusSubShape, startPlusCheckout,
+  settlePayment, paymentStatus, paymentShape, listPlusPlans, livePlus, plusSubShape,
   cancelPlus, testPlus, paystackCurrencies,
 } from '../lib/paystackCheckout.js';
 import { PAYSTACK_ADMIN_SCRIPT } from '../lib/paystackAdminPage.js';
@@ -102,11 +106,14 @@ paystackApp.get('/payments/paystack/:reference', async (c) => {
 
 paystackApp.get('/plus', async (c) => {
   const me = c.get('user');
-  const [plans, live, inApp, u] = await Promise.all([listPlusPlans(c.env), livePlus(c.env, me.id), inAppEnabled(c.env), one(c.env, 'SELECT premium, premium_until, billing_email FROM users WHERE id = $1', [me.id])]);
-  const methods = [paystackMethod(c.env, { inApp, currency: (plans[0] && plans[0].currency) || 'NGN' })];
+  const platform = ['android', 'ios'].includes(c.req.query('platform')) ? c.req.query('platform') : null;
+  const [store, live, u] = await Promise.all([plusStoreState(c.env, me.id, platform), livePlus(c.env, me.id), one(c.env, 'SELECT premium, premium_until, billing_email FROM users WHERE id = $1', [me.id])]);
+  // Plus is sold through the stores only (client decision 29 Nov). Paystack rows (older subscribers) are still shown.
+  const methods = [{ id: platform === 'ios' ? 'apple' : 'play', label: platform === 'ios' ? 'Apple In-App Purchase' : 'Google Play', provider: platform === 'ios' ? 'apple' : 'play', available: store.available, note: store.available ? 'Billed by the store · 3-day free trial' : 'Subscribe in the BibleNestra app on Android or iPhone' }];
   if (testPurchaseAllowed(c.env, me)) methods.unshift({ id: 'test', label: 'Test purchase', provider: 'test', available: true, note: 'Admins & testers only · no money moves' });
+  const storeSub = store.subscription && store.subscription.hasAccess ? store.subscription : null;
   return c.json({
-    plans, subscription: plusSubShape(live), methods, canPay: methods.some((m) => m.available),
+    plans: store.plans, store, subscription: storeSub || plusSubShape(live), methods, canPay: methods.some((m) => m.available),
     premium: !!(u && u.premium && (!u.premium_until || new Date(u.premium_until) > new Date())),
     premiumUntil: u && u.premium_until ? new Date(u.premium_until).toISOString() : null,
     billingEmail: (u && u.billing_email) || null,
@@ -116,15 +123,21 @@ paystackApp.post('/plus/checkout', async (c) => {
   const me = c.get('user');
   await rateLimit(c.env, `plus_checkout:${me.id}`, 10, 60);
   const b = await body(c);
-  if (String(b.provider || 'paystack') === 'test') {
+  if (String(b.provider || '') === 'test') {
     const s = await testPlus(c.env, me, b.planId);
     return c.json({ subscription: plusSubShape(await livePlus(c.env, me.id)) || plusSubShape(s), premium: true }, 201);
   }
-  const r = await startPlusCheckout(c.env, me, { planId: b.planId, email: b.email, origin: origin(c) });
-  return c.json(r, 201);
+  // Paystack is no longer a way to buy Plus: the stores are (POST /plus/store/verify after the in-app purchase).
+  throw new ApiError(409, 'PLUS_STORE_ONLY', 'BibleNestra Plus is bought in the app: Google Play on Android, the App Store on iPhone. You haven’t been charged.');
 });
 paystackApp.post('/plus/cancel', async (c) => {
   const me = c.get('user');
+  const store = await liveStoreSub(c.env, me.id);
+  if (store && ['active', 'cancelled', 'on_hold', 'pending'].includes(store.status)) {
+    const err = new ApiError(409, 'STORE_MANAGED', 'Your subscription is managed by Google Play or the App Store. Cancel it there, and you keep Plus until the period ends.');
+    err.details = { manageUrl: storeManageUrl(c.env, store) };
+    throw err;
+  }
   return c.json({ subscription: await cancelPlus(c.env, me.id) });
 });
 

@@ -1,18 +1,19 @@
 import { isDarkScheme } from '../design/palette';
-// BibleNestra Plus plans, rebuilt in the Figma design (Plans in extendedScreens.tsx): the plus hero, the
-// benefit list, the plan options and the Paystack checkout. Prices come from the server (admin-set, Naira).
+// BibleNestra Plus, rebuilt in the Figma design (Plans in extendedScreens.tsx): the plus hero, the benefit list, the three
+// plan cards and the store purchase. Plus is sold ONLY through Google Play (Android) and the App Store (iPhone), with a
+// 3-day free trial on every plan (client decision 29 Nov). Prices and trial come from the store (src/billing).
 // Shown once after onboarding as a gate (`gate` prop, with "Continue free"), and any time from
-// Profile → Account → Plan (the "Plans" route). Payment: Paystack (card, bank transfer, USSD) via src/billing —
-// without Paystack keys, Subscribe explains that subscriptions open soon and nothing is charged.
+// Profile → Account → Plan (the "Plans" route). On the web, or where the store is unavailable, the screen says
+// "Subscribe in the BibleNestra app on Android or iPhone".
 import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icons';
 import { FadeInUp, PressScale } from '../components/Motion';
 import { useStore } from '../store';
 import { useToast } from '../components/Toast';
-import { usePlus, buy, restore, cancelPlus } from '../billing';
-import { paystackMessage, paystackError } from '../billing/paystack';
+import { usePlus, buy, restore, cancelPlus, manageInStore, NOT_IN_APP, TRIAL_LABEL } from '../billing';
+import { paystackError } from '../billing/paystack';
 import { useApi } from '../api/auth';
 import { useSync } from '../api/sync';
 import { useNav } from '../navigation';
@@ -23,9 +24,21 @@ const BENEFITS = [
   { icon: 'quiz', title: 'No ads in your games', body: 'Play every round without video ads between questions.' },
   { icon: 'star', title: 'Supporter badge', body: 'A Plus badge on your profile.' },
   { icon: 'heart', title: 'Keep BibleNestra free', body: 'Scripture, prayer and community stay free for everyone.' },
+  { icon: 'book', title: 'My Scripture Journey', body: 'Your reading goals and progress, kept together in one place.' },
+  { icon: 'bell', title: 'Scripture pop-ups', body: 'Verses that come to you as you use the app.' },
+  { icon: 'users', title: 'My Companion fellowship', body: 'Fellowship and reflection with your Scripture Companion.' },
 ];
 
+const STORE_ERRORS = {
+  STORE_NOT_CONFIGURED: 'BibleNestra Plus subscriptions open soon.',
+  PURCHASE_NOT_VERIFIED: 'The store hasn’t confirmed this purchase yet. It will show here shortly, or tap Restore purchases.',
+  PURCHASE_LINKED_ELSEWHERE: 'This store purchase already belongs to another BibleNestra account.',
+  BAD_PRODUCT: 'This plan isn’t available right now.',
+  E_ALREADY_OWNED: 'You already have this plan on this store account. Tap Restore purchases.',
+};
+
 function PlanCard({ plan, selected, onPress, flex }) {
+  const price = plan.priceText || 'See price';
   return (
     <PressScale
       onPress={onPress}
@@ -33,13 +46,13 @@ function PlanCard({ plan, selected, onPress, flex }) {
       style={[styles.plan, selected && styles.planOn, { flex }]}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${plan.label}, ${plan.priceText} ${plan.perText}${plan.badge ? `, ${plan.badge}` : ''}`}
+      accessibilityLabel={`${plan.label}, ${price} ${plan.perText}, ${TRIAL_LABEL}`}
     >
-      {plan.badge ? <View style={styles.badge}><Text style={styles.badgeText}>{plan.badge}</Text></View> : null}
+      <View style={styles.trialChip}><Text style={styles.trialChipText}>3-day free trial</Text></View>
       <Text style={styles.planLabel}>{plan.label}</Text>
-      <Text style={styles.planPrice}>{plan.priceText}</Text>
+      <Text style={styles.planPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{price}</Text>
       <Text style={styles.planPer}>{plan.perText}</Text>
-      {plan.note ? <Text style={styles.planNote}>{plan.note}</Text> : null}
+      <Text style={styles.planNote}>after the trial</Text>
     </PressScale>
   );
 }
@@ -54,54 +67,54 @@ function PlansContent({ gate, onDone }) {
   const [choice, setChoice] = useState('yearly');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
-  const [needEmail, setNeedEmail] = useState(false);
-  const [email, setEmail] = useState('');
   const plan = PLANS.find((p) => p.id === choice) || PLANS[0];
-  const methods = (plus.data && plus.data.methods) || [];
-  const paystack = methods.find((m) => m.provider === 'paystack' && m.available);
-  const tester = methods.find((m) => m.provider === 'test');
   const sub = plus.data && plus.data.subscription;
+  const storeInfo = plus.data && plus.data.store;
+  const serverReady = storeInfo ? !!storeInfo.available : null; // null while the server answers
+  const inApp = plus.storeSupported && plus.storeLinked; // this build can buy through the store
 
   const subscribe = async () => {
-    const provider = paystack ? 'paystack' : tester ? 'test' : null;
-    if (!provider) {
-      const row = methods.find((m) => m.provider === 'paystack');
-      setNotice(row && /Paused/.test(row.note || '') ? 'Payments are paused for a moment. Please try again later.' : "Subscriptions open soon. You haven't been charged — enjoy BibleNestra free for now.");
-      return;
-    }
-    if (needEmail && !/^\S+@\S+\.\S+$/.test(email.trim())) { setNotice('Enter a valid email for your receipt.'); return; }
+    if (!inApp) { setNotice(NOT_IN_APP); return; }
+    if (serverReady === false) { setNotice('BibleNestra Plus subscriptions open soon.'); return; }
     setBusy(true); setNotice(null);
     try {
-      const r = await buy(api, plan, { provider, email: needEmail ? email.trim() : null });
-      if (r.status !== 'success') { setNotice(paystackMessage(r.status)); return; }
+      const r = await buy(api, plan);
+      if (r.status === 'cancelled') return;
+      if (r.status !== 'success') { setNotice(STORE_ERRORS.PURCHASE_NOT_VERIFIED); return; }
       if (sync.refresh) await sync.refresh().catch(() => {});
       plus.reload();
-      toast.show('Welcome to BibleNestra Plus!', { icon: 'sparkles', haptic: 'success' });
+      toast.show('Welcome to BibleNestra Plus! Your free trial has started.', { icon: 'sparkles', haptic: 'success' });
       if (onDone) onDone('subscribed');
     } catch (e) {
-      if (e && (e.code === 'EMAIL_REQUIRED' || e.code === 'BAD_EMAIL')) { setNeedEmail(true); setNotice('Paystack emails your receipt. Enter your email once below.'); return; }
-      setNotice(e && e.code === 'BILLING_NOT_READY' ? e.message : `${paystackError(e, 'The purchase didn’t go through')} You haven't been charged.`);
+      if (e && e.code === 'BILLING_NOT_READY') { setNotice(e.message); return; }
+      setNotice((e && STORE_ERRORS[e.code]) || (e && e.message) || 'The purchase didn’t go through. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
   const onRestore = async () => {
+    setNotice(null);
     try {
-      if (await restore(api)) {
+      const r = await restore(api, PLANS.map((p) => p.productId));
+      if (r.premium) {
         if (sync.refresh) await sync.refresh().catch(() => {});
+        plus.reload();
         toast.show('Plus restored', { icon: 'check', haptic: 'success' });
-      } else setNotice('No active Plus plan found on this account.');
+      } else setNotice('No active Plus plan found on this store account.');
     } catch (e) {
       setNotice(e && e.code === 'BILLING_NOT_READY' ? e.message : 'Couldn’t check right now — try again.');
     }
   };
 
-  // ROUND 5 (client item 8): view, manage and cancel. Cancelling runs first; only after the server confirms it does
-  // an ad play (the free-user experience starts), and the ad never blocks or replaces the cancellation.
+  // Store plans: the store cancels them (Play / App Store subscription page). Paystack Plus from before the store change
+  // can still be cancelled here: renewal off, Plus stays until the period ends (ROUND 5 item 8: the ad never blocks it).
   const ads = useAds();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const onManage = async () => {
+    try { await manageInStore(plus.data); } catch (e) { toast.show((e && e.message) || 'Couldn’t open the store', { tone: 'error' }); }
+  };
   const onCancel = async () => {
     if (cancelling) return;
     setCancelling(true);
@@ -120,23 +133,32 @@ function PlansContent({ gate, onDone }) {
   const dateText = (iso) => { try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
 
   if (state.premium) {
+    const onStore = !!(storeInfo && storeInfo.subscription && storeInfo.subscription.hasAccess);
+    const live = onStore ? storeInfo.subscription : sub;
+    const until = live && (live.accessUntil || live.currentPeriodEnd);
+    const renews = !!(live && live.renewsOn);
     return (
       <View style={styles.wrap}>
         <PlusHero label="BibleNestra Plus" title="Thank you for supporting BibleNestra" body="Your games are ad-free and your profile shows a Plus badge.">
-          {sub && sub.hasAccess ? <Text style={styles.heroSub}>{sub.renewsOn ? `Renews on ${dateText(sub.renewsOn)} by card.` : `Plus runs until ${dateText(sub.accessUntil)}. Renew from here before then.`}</Text> : null}
+          {live && live.hasAccess ? <Text style={styles.heroSub}>{renews ? `Renews on ${dateText(live.renewsOn)}.` : `Plus runs until ${dateText(until)}.`}</Text> : null}
         </PlusHero>
-        {/* Your subscription: status, dates, cancel */}
         <View style={styles.subCard}>
           <Text style={styles.subKicker}>YOUR SUBSCRIPTION</Text>
-          <View style={styles.subRow}><Text style={styles.subLabel}>Plan</Text><Text style={styles.subValue}>BibleNestra Plus</Text></View>
-          <View style={styles.subRow}><Text style={styles.subLabel}>Status</Text><Text style={styles.subValue}>{sub && sub.renewsOn ? 'Active · renews automatically' : sub && sub.hasAccess ? 'Active · does not renew' : 'Active'}</Text></View>
-          {sub && (sub.renewsOn || sub.accessUntil) ? (
-            <View style={styles.subRow}><Text style={styles.subLabel}>{sub.renewsOn ? 'Next payment' : 'Access until'}</Text><Text style={styles.subValue}>{dateText(sub.renewsOn || sub.accessUntil)}</Text></View>
-          ) : null}
-          {sub && sub.renewsOn ? (
+          <View style={styles.subRow}><Text style={styles.subLabel}>Plan</Text><Text style={styles.subValue}>{live && live.planId ? `BibleNestra Plus · ${PLANS.find((p) => p.id === live.planId)?.label || live.planId}` : 'BibleNestra Plus'}</Text></View>
+          <View style={styles.subRow}><Text style={styles.subLabel}>Bought through</Text><Text style={styles.subValue}>{onStore ? (storeInfo.subscription.provider === 'apple' ? 'Apple App Store' : 'Google Play') : 'Paystack (older plan)'}</Text></View>
+          <View style={styles.subRow}><Text style={styles.subLabel}>Status</Text><Text style={styles.subValue}>{live && live.inTrial ? 'Free trial' : renews ? 'Active · renews automatically' : live && live.hasAccess ? 'Active · does not renew' : 'Active'}</Text></View>
+          {until ? <View style={styles.subRow}><Text style={styles.subLabel}>{renews ? 'Next payment' : 'Access until'}</Text><Text style={styles.subValue}>{dateText(renews ? live.renewsOn : until)}</Text></View> : null}
+          {onStore ? (
+            <>
+              <Text style={styles.subNote}>Plus is managed in your {storeInfo.subscription.provider === 'apple' ? 'App Store' : 'Google Play'} account. Cancel there and you keep Plus until the period ends.</Text>
+              <PressScale onPress={onManage} style={styles.outlineBtn} accessibilityRole="button" accessibilityLabel="Manage subscription in the store">
+                <Text style={styles.outlineText}>Manage subscription</Text>
+              </PressScale>
+            </>
+          ) : sub && sub.hasAccess && sub.status === 'active' ? (
             confirmCancel ? (
               <View style={styles.confirmBox}>
-                <Text style={styles.confirmText}>Cancel your subscription? You keep Plus until {dateText(sub.renewsOn)}, then ads return.</Text>
+                <Text style={styles.confirmText}>Cancel your subscription? You keep Plus until {dateText(until)}, then ads return.</Text>
                 <View style={styles.confirmRow}>
                   <PressScale onPress={() => setConfirmCancel(false)} style={[styles.outlineBtn, styles.confirmBtn]} accessibilityRole="button" accessibilityLabel="Keep Plus">
                     <Text style={styles.outlineText}>Keep Plus</Text>
@@ -152,7 +174,7 @@ function PlansContent({ gate, onDone }) {
               </PressScale>
             )
           ) : (
-            <Text style={styles.subNote}>Nothing renews automatically, so there is nothing to cancel. Renew from here when it ends.</Text>
+            <Text style={styles.subNote}>Your Plus is active. Nothing needs doing until it ends.</Text>
           )}
         </View>
         {gate ? <PrimaryCta label="Continue" onPress={() => onDone && onDone('premium')} /> : null}
@@ -160,10 +182,12 @@ function PlansContent({ gate, onDone }) {
     );
   }
 
+  const ctaLabel = !inApp ? 'Get BibleNestra Plus in the app' : plan.priceText ? `Start free trial · then ${plan.priceText} ${plan.perText}` : 'Start 3-day free trial';
+
   return (
     <View style={styles.wrap}>
       <FadeInUp distance={10}>
-        <PlusHero label="Plus supporter" title="Go ad-free and support the ministry" body="Everything you've seen stays free. Plus removes the ads and helps keep it that way." />
+        <PlusHero label="Plus supporter" title="Go ad-free and go deeper" body="Everything you've seen stays free. Plus removes the ads and helps keep it that way. Every plan starts with a 3-day free trial." />
       </FadeInUp>
 
       <View style={styles.benefits}>
@@ -182,14 +206,8 @@ function PlansContent({ gate, onDone }) {
       </View>
 
       <View style={styles.plans} accessibilityRole="radiogroup">
-        {PLANS.map((p, i) => (
-          <PlanCard
-            key={p.id}
-            plan={p}
-            selected={p.id === choice}
-            flex={PLANS.length === 2 ? (i === 0 ? 1.2 : 1) : 1}
-            onPress={() => { setChoice(p.id); setNotice(null); }}
-          />
+        {PLANS.map((p) => (
+          <PlanCard key={p.id} plan={p} selected={p.id === choice} flex={1} onPress={() => { setChoice(p.id); setNotice(null); }} />
         ))}
       </View>
 
@@ -202,17 +220,17 @@ function PlansContent({ gate, onDone }) {
         </FadeInUp>
       ) : null}
 
-      {needEmail ? (
-        <View style={styles.emailWrap}>
-          <Text style={styles.emailLabel}>Receipt email</Text>
-          <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email"
-            placeholderTextColor={d.muted} accessibilityLabel="Email for your receipt" style={styles.emailInput} />
+      {!inApp ? (
+        <View style={styles.notice}>
+          <Icon name="link" size={16} color={d.goldDark} />
+          <Text style={styles.noticeText}>{NOT_IN_APP}.</Text>
         </View>
       ) : null}
-      <PrimaryCta label={`Continue with ${plan.label} · ${plan.priceText} ${plan.perText}`} onPress={subscribe} busy={busy} />
+
+      <PrimaryCta label={ctaLabel} onPress={subscribe} busy={busy} />
 
       <Text style={styles.fine}>
-        {tester && !paystack ? 'Test purchase (admins and testers only) — no money moves. ' : ''}Secure checkout powered by Paystack: card, bank transfer or USSD. Paid by card, Plus renews automatically until you cancel here; bank transfer and USSD don’t renew — we remind you before it ends.
+        Plus starts with a 3-day free trial. After the trial, your store charges the price shown for {plan.perText} and renews it until you cancel. Cancel any time in your Google Play or App Store subscription settings. Prices are in your local currency.
       </Text>
       <View style={styles.footRow}>
         <PressScale onPress={onRestore} style={styles.outlineBtn} accessibilityRole="button" accessibilityLabel="Restore purchases">
@@ -239,7 +257,7 @@ function PlusHero({ label, title, body, children }) {
 function PrimaryCta({ label, onPress, busy }) {
   return (
     <PressScale onPress={onPress} disabled={busy} scaleTo={0.97} style={[styles.cta, busy && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.ctaText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{busy ? 'Opening Paystack…' : label}</Text>{/* never cut off the price on small phones */}
+      <Text style={styles.ctaText} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{busy ? 'Opening the store…' : label}</Text>{/* never cut off the price on small phones */}
     </PressScale>
   );
 }
@@ -303,22 +321,19 @@ const styles = StyleSheet.create({
   benefitTitle: { color: d.ink, fontFamily: df.displayBold, fontSize: 15 },
   benefitBody: { color: d.muted, fontFamily: df.sans, fontSize: 12, lineHeight: 17, marginTop: 2 },
 
-  // Plan options
-  plans: { flexDirection: 'row', gap: 9, marginTop: 18 },
-  plan: { minHeight: 112, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, justifyContent: 'flex-end' },
+  // Plan options (three cards, each with the trial label)
+  plans: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  plan: { minHeight: 128, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, justifyContent: 'flex-end', minWidth: 0 },
   planOn: { borderWidth: 2, borderColor: d.plum, backgroundColor: (isDarkScheme() ? '#2a1a10' : '#ffede3') },
-  badge: { alignSelf: 'flex-start', marginBottom: 8, backgroundColor: d.plum, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 }, // in the flow (was absolute): on narrow phones it covered the "Yearly" label
-  badgeText: { color: '#FFFFFF', fontFamily: df.sansHeavy, fontSize: 9, letterSpacing: 0.6 },
+  trialChip: { alignSelf: 'flex-start', marginBottom: 8, backgroundColor: d.plum, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
+  trialChipText: { color: '#FFFFFF', fontFamily: df.sansHeavy, fontSize: 9, letterSpacing: 0.4 },
   planLabel: { color: d.muted, fontFamily: df.sansBold, fontSize: 11, marginBottom: 2 },
-  planPrice: { color: d.ink, fontFamily: df.displayBold, fontSize: 21, lineHeight: 26 },
+  planPrice: { color: d.ink, fontFamily: df.displayBold, fontSize: 19, lineHeight: 24 },
   planPer: { color: d.muted, fontFamily: df.sans, fontSize: 11, marginTop: 1 },
-  planNote: { color: d.muted, fontFamily: df.sans, fontSize: 11, marginTop: 2 },
+  planNote: { color: d.muted, fontFamily: df.sans, fontSize: 10, marginTop: 2 },
 
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: d.lavender },
   noticeText: { flex: 1, color: d.roseDark, fontFamily: df.sans, fontSize: 13, lineHeight: 18 },
-  emailWrap: { marginTop: 14 },
-  emailLabel: { color: (isDarkScheme() ? '#ffffff' : '#333333'), fontFamily: df.sansBold, fontSize: 12, marginBottom: 8 },
-  emailInput: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: d.line, backgroundColor: d.ivory, paddingHorizontal: 15, fontFamily: df.sans, fontSize: 14, color: d.ink },
 
   // CTA + footer
   cta: { marginTop: 18, minHeight: 56, paddingVertical: 8, borderRadius: 18, backgroundColor: d.plum, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18,

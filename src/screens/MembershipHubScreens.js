@@ -8,6 +8,7 @@
 //   Manage           creator dashboard: members, active, expired, new this week, renewals, weekly earnings, lists, ledger
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Icon } from '../components/Icons';
 import { Tap, Eyebrow, d, df } from '../design/sanctuary';
 import { useNav } from '../navigation';
@@ -72,7 +73,7 @@ export function MembershipHubScreen({ params = {} }) {
           return (
             <Pressable key={t.id} onPress={() => setTab(t.id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={s.navItem}>
               <Icon name={t.icon} size={20} color={on ? d.plum : d.navOff} />
-              <Text style={[s.navText, { color: on ? d.plum : d.navOff }]} numberOfLines={1}>{t.label}</Text>
+              <Text style={[s.navText, { color: on ? d.plum : d.navOff }]} numberOfLines={2}>{t.label}</Text>
             </Pressable>
           );
         })}
@@ -129,31 +130,127 @@ function ExploreTab({ nav }) {
 // ---------------------------------------------------------------------------------------------------------------
 // My Memberships
 // ---------------------------------------------------------------------------------------------------------------
+// LONG-PRESS MENU (client, 29 Nov: "long press a membership to pin, delete etc"): pins and removed rows are kept on this
+// device; "Cancel renewal" uses POST /memberships/:id/cancel (access stays until the paid period ends).
+const MINE_PREFS_KEY = 'bn.memberships.mine.v1';
+function useMinePrefs() {
+  const [prefs, setPrefs] = useState({ pinned: [], hidden: [] });
+  useEffect(() => {
+    AsyncStorage.getItem(MINE_PREFS_KEY)
+      .then((v) => { try { const p = JSON.parse(v || '{}'); setPrefs({ pinned: p.pinned || [], hidden: p.hidden || [] }); } catch (e) { /* keep defaults */ } })
+      .catch(() => {});
+  }, []);
+  const save = (next) => { setPrefs(next); AsyncStorage.setItem(MINE_PREFS_KEY, JSON.stringify(next)).catch(() => {}); };
+  const toggle = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [id, ...list]);
+  return {
+    prefs,
+    togglePin: (id) => save({ ...prefs, pinned: toggle(prefs.pinned, id) }),
+    hide: (id) => save({ pinned: prefs.pinned.filter((x) => x !== id), hidden: [...new Set([...prefs.hidden, id])] }),
+    unhideAll: () => save({ ...prefs, hidden: [] }),
+  };
+}
+
 function MineTab({ nav }) {
   const mine = useMyMemberships();
+  const api = useApi();
+  const toast = useToast();
+  const { prefs, togglePin, hide, unhideAll } = useMinePrefs();
+  const [menu, setMenu] = useState(null); // the membership whose long-press menu is open
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const visible = mine.items.filter((m) => !prefs.hidden.includes(m.id));
+  const rank = (m) => { const i = prefs.pinned.indexOf(m.id); return i < 0 ? Infinity : i; };
+  const ordered = visible.map((m, i) => ({ m, i })).sort((a, b) => (rank(a.m) - rank(b.m)) || (a.i - b.i)).map((x) => x.m);
+  const hiddenCount = mine.items.length - visible.length;
+  const close = () => { setMenu(null); setConfirmCancel(false); };
+  const cancelRenewal = async () => {
+    if (!menu || busy) return;
+    setBusy(true);
+    try {
+      await api.request('POST', `/memberships/${menu.id}/cancel`);
+      toast.show('Renewal cancelled. You keep access until the end of this period.', { icon: 'check' });
+      membershipsChanged();
+      close();
+    } catch (e) {
+      toast.show(friendly(e, 'Couldn’t cancel the renewal'), { tone: 'error' });
+    } finally { setBusy(false); }
+  };
+  const menuActive = !!(menu && menu.access && menu.access.active);
+  const menuPinned = !!(menu && prefs.pinned.includes(menu.id));
   return (
-    <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-      <Eyebrow>My Memberships</Eyebrow>
-      <Text style={s.h1}>Communities you joined</Text>
-      {!mine.loaded ? <ActivityIndicator color={d.plum} style={{ marginVertical: 30 }} /> : null}
-      {mine.loaded && !mine.items.length ? <Notice text="You haven’t joined a membership yet. Explore to find one." /> : null}
-      <View style={{ gap: 12, marginTop: 8 }}>
-        {mine.items.map((m) => {
-          const active = !!(m.access && m.access.active);
-          return (
-            <Pressable key={m.id} onPress={() => nav.push('Membership', { id: m.id, title: m.title })} accessibilityRole="button" style={s.card}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.cardTitle} numberOfLines={1}>{m.title}</Text>
-                <Text style={s.cardMeta}>{active ? (m.access.expiresAt ? `Access until ${new Date(m.access.expiresAt).toLocaleDateString('en-GB')}` : 'Active') : 'Lapsed. Renew to get access again.'}</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <Eyebrow>My Memberships</Eyebrow>
+        <Text style={s.h1}>Communities you joined</Text>
+        {mine.items.length ? <Text style={s.hint}>Tip: press and hold a membership to pin it, cancel renewal or remove it.</Text> : null}
+        {!mine.loaded ? <ActivityIndicator color={d.plum} style={{ marginVertical: 30 }} /> : null}
+        {mine.loaded && !mine.items.length ? <Notice text="You haven’t joined a membership yet. Explore to find one." /> : null}
+        <View style={{ gap: 12, marginTop: 8 }}>
+          {ordered.map((m) => {
+            const active = !!(m.access && m.access.active);
+            const pinned = prefs.pinned.includes(m.id);
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => nav.push('Membership', { id: m.id, title: m.title })}
+                onLongPress={() => setMenu(m)}
+                delayLongPress={350}
+                accessibilityRole="button"
+                accessibilityHint="Press and hold for options"
+                style={({ pressed }) => [s.card, pinned && s.cardPinned, pressed && { opacity: 0.85 }]}
+              >
+                {pinned ? <Icon name="star" size={14} color={d.plum} fill="solid" /> : null}
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardTitle} numberOfLines={1}>{m.title}</Text>
+                  <Text style={s.cardMeta}>{active ? (m.access.expiresAt ? `Access until ${new Date(m.access.expiresAt).toLocaleDateString('en-GB')}` : 'Active') : 'Lapsed. Renew to get access again.'}</Text>
+                </View>
+                <View style={[s.pill, { backgroundColor: active ? d.sage : d.rose }]}>
+                  <Text style={[s.pillText, { color: active ? d.sageDark : d.roseDark }]}>{active ? 'Active' : 'Lapsed'}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        {hiddenCount > 0 ? (
+          <Tap onPress={unhideAll} style={s.showHidden} accessibilityRole="button">
+            <Text style={s.showHiddenText}>{`Show ${hiddenCount} removed ${hiddenCount === 1 ? 'membership' : 'memberships'}`}</Text>
+          </Tap>
+        ) : null}
+      </ScrollView>
+
+      {menu ? (
+        <Pressable style={s.menuScrim} onPress={close} accessibilityLabel="Close options">
+          <Pressable style={s.menuSheet} onPress={() => {}}>
+            <Text style={s.menuTitle} numberOfLines={1}>{menu.title}</Text>
+            {confirmCancel ? (
+              <View>
+                <Text style={s.menuNote}>Cancel the renewal of this membership? You keep access until the end of the period you paid for.</Text>
+                <View style={s.menuRow2}>
+                  <Tap style={[s.menuBtn, { flex: 1 }]} onPress={() => setConfirmCancel(false)}><Text style={s.menuBtnText}>Keep it</Text></Tap>
+                  <Tap style={[s.menuBtn, s.menuDanger, { flex: 1 }]} onPress={cancelRenewal}><Text style={[s.menuBtnText, { color: '#FFFFFF' }]}>{busy ? 'Cancelling…' : 'Yes, cancel'}</Text></Tap>
+                </View>
               </View>
-              <View style={[s.pill, { backgroundColor: active ? d.sage : d.rose }]}>
-                <Text style={[s.pillText, { color: active ? d.sageDark : d.roseDark }]}>{active ? 'Active' : 'Lapsed'}</Text>
+            ) : (
+              <View>
+                <MenuItem icon="chevron-right" label="Open" onPress={() => { const m = menu; close(); nav.push('Membership', { id: m.id, title: m.title }); }} />
+                <MenuItem icon="star" label={menuPinned ? 'Unpin' : 'Pin to top'} onPress={() => { togglePin(menu.id); toast.show(menuPinned ? 'Unpinned' : 'Pinned to the top', { icon: 'check' }); close(); }} />
+                {menuActive ? <MenuItem icon="x" label="Cancel renewal" onPress={() => setConfirmCancel(true)} /> : null}
+                <MenuItem icon="trash" label="Remove from my list" danger onPress={() => { hide(menu.id); toast.show('Removed from your list', { icon: 'check' }); close(); }} />
               </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
+            )}
+          </Pressable>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function MenuItem({ icon, label, onPress, danger }) {
+  return (
+    <Tap onPress={onPress} style={s.menuItem} accessibilityRole="button" accessibilityLabel={label}>
+      <Icon name={icon} size={17} color={danger ? '#C2410C' : d.ink} />
+      <Text style={[s.menuItemText, danger && { color: '#C2410C' }]}>{label}</Text>
+    </Tap>
   );
 }
 
@@ -498,6 +595,20 @@ const s = StyleSheet.create({
   chip: { paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, justifyContent: 'center' },
   chipText: { fontFamily: df.sansSemi, fontSize: 13, color: d.ink },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: d.paper, borderColor: d.line, borderWidth: 1, borderRadius: 16, padding: 14 },
+  cardPinned: { borderColor: d.plum },
+  hint: { fontFamily: df.sans, fontSize: 12, color: d.muted, marginTop: 6 },
+  showHidden: { alignSelf: 'center', marginTop: 16, paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: d.line, justifyContent: 'center' },
+  showHiddenText: { fontFamily: df.sansSemi, fontSize: 12.5, color: d.ink },
+  menuScrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end', zIndex: 50 },
+  menuSheet: { backgroundColor: d.paper, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 28, gap: 4 },
+  menuTitle: { fontFamily: df.displayBold, fontSize: 18, color: d.ink, marginBottom: 8 },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: d.line },
+  menuItemText: { fontFamily: df.sansSemi, fontSize: 15, color: d.ink },
+  menuNote: { fontFamily: df.sans, fontSize: 14, lineHeight: 20, color: d.ink, marginBottom: 12 },
+  menuRow2: { flexDirection: 'row', gap: 10 },
+  menuBtn: { height: 44, borderRadius: 14, borderWidth: 1, borderColor: d.line, alignItems: 'center', justifyContent: 'center' },
+  menuDanger: { backgroundColor: '#C2410C', borderColor: '#C2410C' },
+  menuBtnText: { fontFamily: df.sansBold, fontSize: 14, color: d.ink },
   card2: { backgroundColor: d.paper, borderColor: d.line, borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 12, gap: 6 },
   cardTitle: { fontFamily: df.sansBold, fontSize: 16, color: d.ink },
   cardMeta: { fontFamily: df.sans, fontSize: 12, color: d.muted },
@@ -533,5 +644,5 @@ const s = StyleSheet.create({
   noticeAction: { fontFamily: df.sansBold, fontSize: 14, color: d.plum },
   bottomNav: { flexDirection: 'row', backgroundColor: d.navBg, paddingVertical: 8, paddingHorizontal: 6, borderTopLeftRadius: 0 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 },
-  navText: { fontFamily: df.sansSemi, fontSize: 11 },
+  navText: { fontFamily: df.sansSemi, fontSize: 10.5, lineHeight: 13, textAlign: 'center' }, // "My Memberships" wraps instead of "M…"
 });

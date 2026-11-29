@@ -303,7 +303,7 @@ export default function CreatePostSheet({ visible, onClose, initialMode = 'text'
             {/* POST FROM A LINK: directly under the Text / Photo / Video tabs */}
             {!bounty ? (
               <View style={{ marginTop: 14 }}>
-                <EmbedLinkPanel key={linkKey} online={ONLINE} onChange={setLinkDraft} />
+                <EmbedLinkPanel key={linkKey} online={ONLINE} onChange={setLinkDraft} typedText={text} onDetach={(d) => setText(d)} />
               </View>
             ) : null}
             <FadeInUp key={mode} distance={10} duration={300}>
@@ -318,6 +318,9 @@ export default function CreatePostSheet({ visible, onClose, initialMode = 'text'
                     ))}
                   </ScrollView>
 
+                  {/* While a video link is attached, the panel's "Post description" is the post text: this box is hidden */}
+                  {linkDraft ? null : (
+                  <>
                   <View style={styles.labelRow}>
                     <Text style={[styles.label, { marginTop: 0, marginBottom: 0 }]}>Your post</Text>
                     {design ? (
@@ -340,6 +343,8 @@ export default function CreatePostSheet({ visible, onClose, initialMode = 'text'
                       </Text>
                     </FadeInUp>
                   ) : null}
+                  </>
+                  )}
 
                   <Text style={styles.label}>Scripture (optional)</Text>
                   <ScriptureField value={scripture} onChange={setScripture} placeholder="e.g. Romans 8:28" />

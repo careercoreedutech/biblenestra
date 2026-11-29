@@ -1,7 +1,7 @@
 // FIGMA DESIGN: every <Text> / <TextInput> without its own font uses DM Sans, in the file that matches its
 // weight. Android can't pick a bold face from one custom family by fontWeight alone, so we choose the file.
 import React from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput } from 'react-native';
 
 const DM = { 100: 'DMSans', 200: 'DMSans', 300: 'DMSans', 400: 'DMSans', 500: 'DMSans-Medium', 600: 'DMSans-SemiBold', 700: 'DMSans-Bold', 800: 'DMSans-ExtraBold', 900: 'DMSans-ExtraBold' };
 const PF = { 400: 'Playfair', 500: 'Playfair-SemiBold', 600: 'Playfair-SemiBold', 700: 'Playfair-Bold', 800: 'Playfair-Bold', 900: 'Playfair-Bold' };
@@ -14,13 +14,19 @@ function weightOf(w) {
   return Number.isFinite(n) ? n : 400;
 }
 
+// Android measures custom fonts with a NEGATIVE letterSpacing a little too narrow, so a short title can wrap its last
+// letter onto a new line ("Reel / s"). On Android only, negative letterSpacing is dropped (the visual difference is a
+// fraction of a pixel per letter).
+const ANDROID = Platform.OS === 'android';
+
 function fontStyle(style) {
   const flat = StyleSheet.flatten(style) || {};
   const fam = flat.fontFamily;
   const w = weightOf(flat.fontWeight);
-  if (!fam || fam === 'DMSans' || fam === 'System') return { fontFamily: DM[w] || 'DMSans', fontWeight: 'normal' };
-  if (fam === 'Playfair' && flat.fontWeight != null) return { fontFamily: PF[w] || 'Playfair', fontWeight: 'normal' };
-  return null;
+  const ls = ANDROID && typeof flat.letterSpacing === 'number' && flat.letterSpacing < 0 ? { letterSpacing: 0 } : null;
+  if (!fam || fam === 'DMSans' || fam === 'System') return { fontFamily: DM[w] || 'DMSans', fontWeight: 'normal', ...ls };
+  if (fam === 'Playfair' && flat.fontWeight != null) return { fontFamily: PF[w] || 'Playfair', fontWeight: 'normal', ...ls };
+  return ls;
 }
 
 // A nested <Text> inherits its parent's font (e.g. a verse span inside the reader's serif paragraph), so only

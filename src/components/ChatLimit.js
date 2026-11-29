@@ -26,9 +26,10 @@ import { useAds } from '../ads/Ads';
 import { usePlus } from '../billing';
 import { AD_RULES } from '../ads/config'; // CHAT WEEK PASS: "ways to earn coins" numbers
 
-// Plus price line (Paystack: charged when you subscribe — there is no free trial).
+// Plus price line: sold through Google Play / the App Store (client decision 29 Nov), with a 3-day free trial.
 export function trialCopy(plan) {
-  return `${plan.priceText} ${plan.perText}, paid securely through Paystack. Paid by card it renews until you cancel — cancel anytime.`;
+  const price = plan.priceText ? `${plan.priceText} ${plan.perText}, after a ` : 'After a ';
+  return `${price}3-day free trial. Billed by the store and renews until you cancel in the store.`;
 }
 
 const BENEFITS = [

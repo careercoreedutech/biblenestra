@@ -49,6 +49,7 @@ import VideoViewer from '../components/video/VideoViewer';
 import { toPlayable } from '../components/video/videoUtils';
 import useFeedVideoPool from '../components/video/useFeedVideoPool'; // FEED VIDEO: 2 shared players for the mixed feed
 import PeopleSheet from '../components/social/PeopleSheet';
+import SocialsMusic from '../components/social/SocialsMusic'; // MUSIC segment: worship & song audio from the media library
 import { SocialAvatar } from '../components/social/FeedCard';
 import { Button, alpha } from '../components/ui';
 import { useToast, haptic } from '../components/Toast';
@@ -562,6 +563,7 @@ function ReelOverlay({
 const SEGMENTS = [
   { id: 'feed', label: 'Feed', icon: 'home' },
   { id: 'videos', label: 'Videos', icon: 'play' },
+  { id: 'music', label: 'Music', icon: 'music' },
 ];
 // DEV UPDATE v1 item 9: "Memberships" opens the Membership Hub and "Website" opens the member websites feed (both are
 // navigation, not filters of this feed). Only For You and Following filter the feed.
@@ -687,6 +689,7 @@ export default function SocialsScreen({ params }) {
 
   const reelsRef = useRef(null);
   const feedRef = useRef(null);
+  const musicRef = useRef(null); // MUSIC segment list (re-tap scrolls to top)
   const layouts = useRef({}); // feed row key → { y, h } inside the feed list content (measured rows)
   const viewableKeys = useRef([]); // FEED: post-row keys the FlatList reports as on screen (viewability)
   const mostlyVisible = useRef(new Set()); // FEED: rows >= 70% visible (list's own check, used until measured)
@@ -981,6 +984,8 @@ export default function SocialsScreen({ params }) {
       if (id === 'videos') {
         setActiveIndex(0);
         try { reelsRef.current && reelsRef.current.scrollToOffset({ offset: 0, animated: true }); } catch (e) {}
+      } else if (id === 'music') {
+        try { musicRef.current && musicRef.current.scrollToOffset({ offset: 0, animated: true }); } catch (e) {}
       } else {
         try { feedRef.current && feedRef.current.scrollToOffset({ offset: 0, animated: true }); } catch (e) {}
       }
@@ -1558,7 +1563,7 @@ export default function SocialsScreen({ params }) {
   const lastComposer = useRef({});
   if (composer) lastComposer.current = composer;
   const sheetCfg = composer || lastComposer.current;
-  const feedPlaying = focused && mainTab === 'home' && segment !== 'videos' && !composer && !commentTarget && !viewer && !showGiftStore && !menuKey && !videoViewer;
+  const feedPlaying = focused && mainTab === 'home' && segment === 'feed' && !composer && !commentTarget && !viewer && !showGiftStore && !menuKey && !videoViewer;
   // FEED VIDEO: one tiny pool of players for every inline video; muted by default, the choice is remembered
   const feedMuted = state.feedMuted !== false;
   const urlOf = (key) => { const it = key ? listItems.find((x) => x.key === key) : null; return it ? it.videoUrl || null : null; };
@@ -1567,7 +1572,7 @@ export default function SocialsScreen({ params }) {
     activeUrl: urlOf(visibleVideoKey),
     nextUrl: urlOf(nextVideoKey),
     enabled: feedPlaying,
-    release: !focused || mainTab !== 'home' || segment === 'videos' || !!videoViewer,
+    release: !focused || mainTab !== 'home' || segment !== 'feed' || !!videoViewer,
     muted: feedMuted,
   });
   const toggleFeedMute = () => {
@@ -1960,7 +1965,7 @@ export default function SocialsScreen({ params }) {
               if (h > 100 && Math.abs(h - bodyHeight) > 2) setBodyHeight(h);
             }}
           >
-            {segment === 'videos' ? renderReels() : renderFeed()}
+            {segment === 'videos' ? renderReels() : segment === 'music' ? <SocialsMusic headerH={headerH} listRef={musicRef} /> : renderFeed()}
           </View>
 
           {/* Floating create (design .floating-round) — Feed only; Videos keeps its own controls */}

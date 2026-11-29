@@ -168,19 +168,8 @@ export async function startCreatorPlanCheckout(env, user, { planId, amountMinor,
   return { checkout: { reference: co.reference, url: co.url } };
 }
 
-/** BibleNestra Plus plan. */
-export async function startPlusCheckout(env, user, { planId, email, origin }) {
-  const plan = await one(env, 'SELECT * FROM plus_plans WHERE id = $1 AND active', [String(planId || '')]);
-  if (!plan) throw bad('Choose a plan', 'BAD_PLAN');
-  await assertCanPay(env, plan.currency);
-  const live = await livePlus(env, user.id);
-  if (live && live.plan_id === plan.id && live.status === 'active' && live.auto_renew && new Date(live.current_period_end) > new Date()) {
-    throw new ApiError(409, 'ALREADY_SUBSCRIBED', 'You already have this plan — it renews automatically');
-  }
-  const mail = await billingEmail(env, user, email);
-  const co = await openCheckout(env, { user, kind: 'plus', targetId: plan.id, amountMinor: Number(plan.price_minor), currency: plan.currency, email: mail, origin, payload: { title: `BibleNestra Plus · ${plan.label}` } });
-  return { checkout: { reference: co.reference, url: co.url } };
-}
+// BibleNestra Plus is NOT bought through Paystack any more (client decision 29 Nov): Google Play and the App Store sell it
+// (lib/plusStore.js). The old startPlusCheckout() is gone; POST /plus/checkout answers 409 PLUS_STORE_ONLY.
 
 // ─── 2. settle (return page, status poll, webhook, renewal) ───────────────────────────────────────────────────────────
 /** TRAINING VIDEOS: a Paystack checkout that unlocks one training video (kind 'training', target = the video id). */
@@ -394,8 +383,8 @@ export function plusSubShape(s) {
   const end = new Date(s.current_period_end);
   const hasAccess = PLUS_LIVE.includes(s.status) && end.getTime() > Date.now();
   return {
-    id: s.id, planId: s.plan_id, label: s.label || s.plan_id, status: s.status, provider: s.provider, test: !!s.test, autoRenew: !!s.auto_renew,
-    currentPeriodEnd: iso(s.current_period_end), hasAccess, renewsOn: hasAccess && s.auto_renew && s.status === 'active' ? iso(end) : null,
+    id: s.id, planId: s.plan_id, label: s.label || s.plan_id, status: s.status, provider: s.provider, test: !!s.test, autoRenew: !!s.auto_renew && s.provider !== 'paystack',
+    currentPeriodEnd: iso(s.current_period_end), hasAccess, renewsOn: hasAccess && s.auto_renew && s.provider !== 'paystack' && s.status === 'active' ? iso(end) : null,
     accessUntil: hasAccess ? iso(end) : null,
     displayPrice: s.amount_minor ? `${formatPrice(Number(s.amount_minor), s.currency)} / ${s.interval || 'period'}` : null,
   };
@@ -470,10 +459,8 @@ export async function runPaystackRenewals(env, { now = new Date(), limit = 50 } 
       WHERE ${pick('f', 'paid_until')} AND f.cycle <> 'one_time' LIMIT $3`, [soon, retry, limit]) : []) {
     jobs.push({ table: 'membership_creation_fees', s, kind: 'membership_fee', amountMinor: Number(s.amount_minor), currency: s.currency, title: `Creation fee · ${s.title}` });
   }
-  for (const s of await q(env, `SELECT plus_subscriptions.*, p.price_minor, p.currency AS plan_currency, p.label FROM plus_subscriptions JOIN plus_plans p ON p.id = plus_subscriptions.plan_id
-      WHERE plus_subscriptions.provider = 'paystack' AND ${pick('plus_subscriptions', 'current_period_end')} LIMIT $3`, [soon, retry, limit])) {
-    jobs.push({ table: 'plus_subscriptions', s, kind: 'plus', amountMinor: Number(s.price_minor), currency: s.plan_currency, title: `BibleNestra Plus · ${s.label}` });
-  }
+  // BibleNestra Plus is no longer charged through Paystack (client decision 29 Nov: the stores sell it). Paystack Plus
+  // rows keep their access until current_period_end, and nothing renews them here.
   // CREATOR PLANS: a paid creator plan renews by card a day before its period ends, at the plan's live NGN (or USD) price.
   // A pending downgrade to Free is not charged (sweepCreatorPlans ends it). A pending paid change renews on the new plan.
   for (const s of await q(env, `SELECT * FROM creator_plan_subscriptions WHERE plan_id <> 'free' AND status = 'active' AND auto_renew
@@ -558,8 +545,6 @@ export async function runPaystackReminders(env, { now = new Date() } = {}) {
       WHERE s.source = 'paystack' AND s.status = 'active' AND NOT s.auto_renew AND s.expires_at BETWEEN $1 AND $2 AND s.reminded_for IS DISTINCT FROM s.expires_at`, [nowIso, until])), 'expires_at', (s) => s.title || 'Your membership');
   await each(tag('membership_creation_fees')((await creationFeeEnabled(env)) ? await q(env, `SELECT f.*, m.title FROM membership_creation_fees f JOIN memberships m ON m.id = f.membership_id
       WHERE f.status = 'active' AND NOT f.auto_renew AND f.cycle <> 'one_time' AND f.paid_until BETWEEN $1 AND $2 AND f.reminded_for IS DISTINCT FROM f.paid_until`, [nowIso, until]) : []), 'paid_until', (s) => `Creation fee for ${s.title}`);
-  await each(tag('plus_subscriptions')(await q(env,`SELECT s.*, p.label FROM plus_subscriptions s JOIN plus_plans p ON p.id = s.plan_id
-      WHERE s.provider = 'paystack' AND s.status = 'active' AND NOT s.auto_renew AND s.current_period_end BETWEEN $1 AND $2 AND s.reminded_for IS DISTINCT FROM s.current_period_end`, [nowIso, until])), 'current_period_end', (s) => `BibleNestra Plus (${s.label})`);
   // CREATOR PLANS: bank / USSD creators get the reminder; card creators renew automatically.
   await each(tag('creator_plan_subscriptions')(await q(env, `SELECT s.* FROM creator_plan_subscriptions s
       WHERE s.plan_id <> 'free' AND s.status = 'active' AND NOT s.auto_renew AND s.current_period_end BETWEEN $1 AND $2 AND s.reminded_for IS DISTINCT FROM s.current_period_end`, [nowIso, until])), 'current_period_end', (s) => `Your ${s.plan_id} creator plan`);

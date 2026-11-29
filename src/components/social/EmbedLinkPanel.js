@@ -31,7 +31,9 @@ export function FacebookMark({ size = 18 }) {
   );
 }
 
-export default function EmbedLinkPanel({ online = true, onChange }) {
+const MAX_DESC = 280; // the post text limit for a video link post
+
+export default function EmbedLinkPanel({ online = true, onChange, typedText = '', onDetach }) {
   const api = useApi();
   const [link, setLink] = useState('');
   const [caption, setCaption] = useState('');
@@ -39,6 +41,7 @@ export default function EmbedLinkPanel({ online = true, onChange }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const seq = useRef(0);
+  const autoFilled = useRef(''); // the description text this panel put there itself (title or typed text)
 
   // Ask the server to validate and preview the pasted link (debounced; the newest request wins)
   useEffect(() => {
@@ -70,13 +73,33 @@ export default function EmbedLinkPanel({ online = true, onChange }) {
     onChange && onChange({ provider: card.provider, url: card.url, title: card.title || undefined, card, caption: caption.trim() });
   }, [card, caption]);
 
+  // The video's title fills the post description when it is empty (the author can edit it). Text the author already
+  // typed is never replaced: an edited description is kept, and text typed in the post box above is used first.
+  useEffect(() => {
+    if (!card) return;
+    const typed = String(typedText || '').trim();
+    const fromTitle = card.title ? String(card.title).slice(0, MAX_DESC) : '';
+    const seed = typed && typed.length <= MAX_DESC ? typed : fromTitle;
+    if (!seed) return;
+    setCaption((c) => {
+      if (c.trim() && c !== autoFilled.current) return c;
+      autoFilled.current = seed;
+      return seed;
+    });
+  }, [card]);
+
   const paste = async () => {
     try {
       const s = await Clipboard.getStringAsync();
       if (s) { setLink(s.trim()); haptic('select'); }
     } catch (e) { setError('Couldn’t read the clipboard'); }
   };
-  const clear = () => { setLink(''); setCaption(''); setCard(null); setError(''); };
+  // Removing the link hands the description back to the sheet's "Your post" box, so no text is lost
+  const clear = () => {
+    if (caption.trim() && onDetach) onDetach(caption);
+    autoFilled.current = '';
+    setLink(''); setCaption(''); setCard(null); setError('');
+  };
 
   return (
     <View style={styles.panel}>
@@ -129,15 +152,20 @@ export default function EmbedLinkPanel({ online = true, onChange }) {
       {error ? <Text style={[styles.hint, { color: colors.negative }]}>{error}</Text> : null}
 
       {card ? (
-        <TextInput
-          value={caption}
-          onChangeText={setCaption}
-          placeholder="Add a caption (optional)"
-          placeholderTextColor={colors.faint}
-          multiline
-          style={[styles.input, styles.caption]}
-          accessibilityLabel="Caption for the video"
-        />
+        <View>
+          <Text style={styles.descLabel}>Post description</Text>
+          <TextInput
+            value={caption}
+            onChangeText={setCaption}
+            placeholder="Describe the video (optional)"
+            placeholderTextColor={colors.faint}
+            multiline
+            maxLength={MAX_DESC}
+            style={[styles.input, styles.caption]}
+            accessibilityLabel="Post description for the video"
+          />
+          <Text style={styles.descCount}>{caption.length}/{MAX_DESC}</Text>
+        </View>
       ) : null}
     </View>
   );
@@ -151,7 +179,9 @@ const styles = StyleSheet.create({
   credit: { fontSize: 12, color: colors.muted, marginTop: -4, marginBottom: 10, lineHeight: 16 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, minWidth: 0, backgroundColor: colors.raised, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: colors.fg },
-  caption: { marginTop: 10, minHeight: 44, textAlignVertical: 'top' },
+  caption: { marginTop: 6, minHeight: 44, textAlignVertical: 'top' },
+  descLabel: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: colors.muted, marginTop: 12 },
+  descCount: { alignSelf: 'flex-end', fontSize: 11.5, color: colors.muted, marginTop: 4 },
   pasteBtn: { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: (isDarkScheme() ? colors.primary : colors.fg), alignItems: 'center', justifyContent: 'center' },
   pasteText: { color: colors.surface, fontSize: 13, fontWeight: '700' },
   hint: { marginTop: 8, fontSize: 12, color: colors.muted },

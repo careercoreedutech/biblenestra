@@ -108,22 +108,52 @@ function PricePill({ label, style }) {
   return <View style={[styles.pricePill, style]}><Text style={styles.pricePillText} numberOfLines={1}>{label}</Text></View>;
 }
 
-/** Catalogue row (design .membership-list): initials tile, category eyebrow, serif title, members and price. */
+/**
+ * Catalogue card (client, 29 Nov: "animated and thumbnail, showing necessary details"): a cover image (or a warm
+ * gradient with the initials when there is none) with the price, category and preview badges, then the title, the
+ * headline, members, rating and plans, and a "View" call to action. Fades in one after another; scales on press.
+ */
+const COVER_GRADIENTS = [['#5B3924', '#291B12'], ['#FF9A53', '#C2410C'], ['#E4D18E', '#A66D22'], ['#7C9A6B', '#3F5B33'], ['#8A451F', '#3B2417']];
 export function MembershipCard({ m, onPress, index = 0 }) {
   const free = !m.priceLabel || /free/i.test(m.priceLabel);
   const initials = String(m.title || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'BN';
+  const g = COVER_GRADIENTS[[...String(m.title || '')].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COVER_GRADIENTS.length];
+  const rating = m.rating && m.rating.count ? m.rating : null;
+  const members = Number(m.memberCount || 0);
+  const per = m.priceLabel && !free ? m.priceLabel : 'Free';
   return (
-    <FadeInUp index={index} distance={12} stagger={50}>
-      <PressScale onPress={onPress} scaleTo={0.98} style={styles.card} accessibilityRole="button" accessibilityLabel={`${m.title}, ${m.priceLabel || 'Free'}`}>
-        <View style={[styles.tile, free ? styles.tileFree : styles.tileGold]}>
-          <Text style={[styles.tileText, free && styles.tileTextFree]}>{initials}</Text>
+    <FadeInUp index={index} distance={16} stagger={70}>
+      <PressScale onPress={onPress} scaleTo={0.97} style={styles.mc} accessibilityRole="button" accessibilityLabel={`${m.title}, ${per}, ${members} members`}>
+        <View style={styles.mcCover}>
+          {m.coverUrl ? (
+            <Image source={{ uri: m.coverUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          ) : (
+            <Grad colors={g} style={StyleSheet.absoluteFill}>
+              <View style={styles.mcRing} />
+              <Text style={styles.mcInitials}>{initials}</Text>
+            </Grad>
+          )}
+          <Grad colors={['rgba(0,0,0,0)', 'rgba(20,12,6,0.55)']} style={styles.mcFade} />
+          <View style={styles.mcTopRow}>
+            <View style={styles.mcCat}><Text style={styles.mcCatText} numberOfLines={1}>{m.category || 'Membership'}</Text></View>
+            <ScaleIn delay={120 + index * 70} style={[styles.mcPrice, free && styles.mcPriceFree]}>
+              <Text style={[styles.mcPriceText, free && styles.mcPriceTextFree]} numberOfLines={1}>{per}</Text>
+            </ScaleIn>
+          </View>
+          {m.hasPreview ? (
+            <View style={styles.mcPreview}><Icon name="play" size={11} color="#FFFFFF" fill="solid" /><Text style={styles.mcPreviewText}>Preview</Text></View>
+          ) : null}
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.cardEyebrow} numberOfLines={1}>{m.category || 'Membership'}{m.hasPreview ? '  ·  Preview' : ''}</Text>
-          <Text style={styles.cardTitle} numberOfLines={1}>{m.title}</Text>
-          <Text style={styles.cardMeta} numberOfLines={1}>{m.memberCount.toLocaleString()} member{m.memberCount === 1 ? '' : 's'}{m.headline ? `  ·  ${m.headline}` : ''}</Text>
+        <View style={styles.mcBody}>
+          <Text style={styles.mcTitle} numberOfLines={2}>{m.title}</Text>
+          {m.headline ? <Text style={styles.mcHeadline} numberOfLines={2}>{m.headline}</Text> : null}
+          <View style={styles.mcMeta}>
+            <View style={styles.mcStat}><Icon name="users" size={13} color={d.muted} /><Text style={styles.mcStatText}>{members.toLocaleString()} {members === 1 ? 'member' : 'members'}</Text></View>
+            {rating ? <View style={styles.mcStat}><Icon name="star" size={13} color={d.plum} fill="solid" /><Text style={styles.mcStatText}>{rating.avg.toFixed(1)} ({rating.count})</Text></View> : null}
+            {m.planCount > 1 ? <View style={styles.mcStat}><Icon name="sparkles" size={13} color={d.muted} /><Text style={styles.mcStatText}>{m.planCount} plans</Text></View> : null}
+            <View style={styles.mcCta}><Text style={styles.mcCtaText}>View</Text><Icon name="arrow-right" size={12} color="#FFFFFF" /></View>
+          </View>
         </View>
-        <Text style={styles.cardPrice} numberOfLines={1}>{m.priceLabel || 'Free'}</Text>
       </PressScale>
     </FadeInUp>
   );
@@ -1132,6 +1162,29 @@ const styles = StyleSheet.create({
   // catalogue list row (the design's .membership-list article)
   cover: { overflow: 'hidden', backgroundColor: d.plumDark },
   card: { minHeight: 78, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: d.line },
+  // membership catalogue card (round 6)
+  mc: { borderRadius: 22, overflow: 'hidden', backgroundColor: d.paper, borderWidth: 1, borderColor: d.line, shadowColor: '#3B2417', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  mcCover: { height: 132, justifyContent: 'flex-end' },
+  mcRing: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 24, borderColor: 'rgba(255,255,255,0.10)', top: -70, right: -50 },
+  mcInitials: { position: 'absolute', left: 16, bottom: 12, fontFamily: df.displayBold, fontSize: 44, color: 'rgba(255,255,255,0.9)', letterSpacing: 1 },
+  mcFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 70 },
+  mcTopRow: { position: 'absolute', top: 10, left: 10, right: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  mcCat: { flexShrink: 1, paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.38)', justifyContent: 'center' },
+  mcCatText: { fontFamily: df.sansHeavy, fontSize: 9.5, letterSpacing: 0.8, textTransform: 'uppercase', color: '#FFFFFF' },
+  mcPrice: { paddingHorizontal: 11, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF', justifyContent: 'center' },
+  mcPriceFree: { backgroundColor: '#3F5B33' },
+  mcPriceText: { fontFamily: df.sansHeavy, fontSize: 12.5, color: '#2B1B12' },
+  mcPriceTextFree: { color: '#FFFFFF' },
+  mcPreview: { position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,107,26,0.92)' },
+  mcPreviewText: { fontFamily: df.sansBold, fontSize: 11, color: '#FFFFFF' },
+  mcBody: { padding: 14, gap: 6 },
+  mcTitle: { fontFamily: df.displayBold, fontSize: 19, lineHeight: 24, color: d.ink },
+  mcHeadline: { fontFamily: df.sans, fontSize: 13, lineHeight: 18, color: d.muted },
+  mcMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 4 },
+  mcStat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  mcStatText: { fontFamily: df.sansSemi, fontSize: 12, color: d.muted },
+  mcCta: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, height: 30, borderRadius: 15, backgroundColor: d.plum },
+  mcCtaText: { fontFamily: df.sansBold, fontSize: 12.5, color: '#FFFFFF' },
   tile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   tileGold: { backgroundColor: d.gold },
   tileFree: { backgroundColor: d.sage },

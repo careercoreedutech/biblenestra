@@ -152,6 +152,20 @@ export default function TodayScreen() {
           </Tap>
         ) : null}
 
+        {/* CLIENT (29 Nov): My Scripture Journey and Scripture pop-ups, right under the rhythm card */}
+        <View style={s.duo}>
+          <Tap style={s.duoTile} onPress={() => nav.push('Journey')} accessibilityRole="button" accessibilityLabel="My Scripture Journey">
+            <Grad colors={gradients.orange} style={s.duoIcon}><Icon name="book" size={18} color="#fff" /></Grad>
+            <Text style={s.duoTitle} numberOfLines={2}>My Scripture Journey</Text>
+            <Text style={s.duoSub} numberOfLines={1}>Goals, reading & streaks</Text>
+          </Tap>
+          <Tap style={s.duoTile} onPress={() => nav.push('ScripturePop')} accessibilityRole="button" accessibilityLabel="Scripture pop-ups">
+            <Grad colors={gradients.gold} style={s.duoIcon}><Icon name="sparkles" size={18} color="#fff" /></Grad>
+            <Text style={s.duoTitle} numberOfLines={2}>Scripture pop-ups</Text>
+            <Text style={s.duoSub} numberOfLines={1}>{state.scripturePop && state.scripturePop.enabled ? 'On · verses through your day' : 'Off · tap to turn on'}</Text>
+          </Tap>
+        </View>
+
         {/* Your Time With God: floating, auto-sliding cards (Daily Bread, Blessing for the Day, Prayer for the Day) */}
         <SectionTitle eyebrow="Today" title="Your Time With God" />
         <View style={{ marginHorizontal: -18 }}>
@@ -334,6 +348,11 @@ function QuickCard({ bg, ink, icon, small, title, sub, onPress }) {
 const s = StyleSheet.create({
   exploreKicker: { color: d.ink, marginTop: 4 },
   exploreTitle: { fontFamily: df.displayBold, fontSize: 20, lineHeight: 25, color: d.ink, marginTop: 5, marginBottom: 12 },
+  duo: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  duoTile: { flex: 1, minHeight: 112, padding: 13, borderRadius: 20, backgroundColor: d.paper, borderWidth: 1, borderColor: d.line, gap: 6 },
+  duoIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  duoTitle: { fontFamily: df.displayBold, fontSize: 15, lineHeight: 19, color: d.ink },
+  duoSub: { fontFamily: df.sans, fontSize: 11, color: d.muted },
   shortcutPhotoTint: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(59,36,23,0.35)', alignItems: 'center', justifyContent: 'center' },
   exploreScroll: { marginHorizontal: -18, marginBottom: 16, flexGrow: 0 },
   exploreRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 18 },

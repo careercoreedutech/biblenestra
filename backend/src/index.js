@@ -75,6 +75,8 @@ import { runMembershipCron } from './lib/memberships.js'; // MEMBERSHIPS: expiry
 import { walletApp, adminWallet } from './routes/wallet.js';
 import { paystackPublic, paystackApp, adminPaystack } from './routes/paystack.js'; // PAYSTACK FOR EVERY PURCHASE
 import { runPaystackCron } from './lib/paystackCheckout.js'; // WALLET CORE: separate wallets, ledger, packages, purchases, Dating Plus / VIP
+import { plusStorePublic, plusStoreApp } from './routes/plusStore.js'; // PLUS ON THE STORES: Google Play + App Store verify, RTDN and Apple webhooks
+import { runPlusStoreCron } from './lib/plusStore.js'; // PLUS ON THE STORES: re-check live store subscriptions (every 15 min)
 import { reconcilePaystack } from './lib/paystackReconcile.js'; // PAYMENT VERIFICATION: re-verify unfinished Paystack payments (capped)
 import { paymentReportsPublic, paymentReportsApp, adminPaymentReports } from './routes/paymentReports.js'; // PAYMENT VERIFICATION: report a payment, admin queue, invite links
 import { runWalletCron } from './lib/walletStore.js'; // WALLET CORE: expire ended dating subscriptions, prune rate-limit windows
@@ -134,6 +136,7 @@ export function createApp() {
   app.route('/', media);
   app.route('/', ssv);
   app.route('/', paystackPublic); // PAYSTACK: /pay/paystack/return (Paystack callback page)
+  app.route('/', plusStorePublic); // PLUS ON THE STORES: POST /webhooks/plus/google (token), /webhooks/plus/apple (signed)
   app.route('/', fundmePublic); // FUND ME (round 3): public page, donations (guests too), test checkout, webhooks
   app.route('/', youtube); // DISCOVER TOOLS (round 3): public channel list + RSS videos
   app.route('/', youtubePublic); // YOUTUBE LIVE: GET /youtube/live, GET /youtube/videos/:videoId
@@ -244,6 +247,7 @@ export function createApp() {
   app.route('/', adminCreatorPlans); // CREATOR PLANS: /admin/api/creator-plans + /admin/api/creator-withdrawals
   app.route('/', walletApp); // WALLET CORE: /wallet, /wallet/:wallet/history, /wallet/products, /wallet/purchase, /wallet/subscriptions
   app.route('/', paystackApp); // PAYSTACK: /payments/paystack/:reference, /plus, /plus/checkout, /plus/cancel
+  app.route('/', plusStoreApp); // PLUS ON THE STORES: POST /plus/store/verify
   app.route('/', adminPaystack); // PAYSTACK: /admin/api/paystack/* (admin only)
   app.route('/', paymentReportsApp); // PAYMENT VERIFICATION: /payments/report*, /membership-invites/:token/*
   app.route('/', adminPaymentReports); // PAYMENT VERIFICATION: /admin/api/payment-reports, membership-grants, membership-invites (admin only)
@@ -276,6 +280,7 @@ export default {
     runMembershipCron(env).catch((e) => console.error('membership expiry failed', e)), // MEMBERSHIPS: expire lapsed subscriptions, remove them from Channel + Community
     runWalletCron(env).catch((e) => console.error('wallet cron failed', e)), // WALLET CORE: expire ended dating subscriptions
     runPaystackCron(env).catch((e) => console.error('paystack cron failed', e)), // PAYSTACK: card renewals, renewal reminders, Plus expiry
+    runPlusStoreCron(env).catch((e) => console.error('plus store cron failed', e)), // PLUS ON THE STORES: re-check store subscriptions (renewals, cancels, refunds)
     reconcilePaystack(env).catch((e) => console.error('paystack reconcile failed', e)), // PAYMENT VERIFICATION: grant Paystack payments that succeeded but were never credited (capped)
     runFundmePayoutCron(env).catch((e) => console.error('fundme payout run failed', e)), // FUND ME: monthly payout run (staff still pay by hand)
     runFxCron(env).catch((e) => console.error('fx refresh failed', e)), // FUND ME: live exchange rates (6-hour throttle, 25% guard, old rates kept on failure)

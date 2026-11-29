@@ -10,6 +10,7 @@ import EmbedFrame from '../EmbedFrame';
 import { useApi } from '../../api/auth';
 import { recordVideoPlay } from '../../api/views';
 import { setLiveCount } from './viewCounts';
+import { FacebookMark } from './EmbedLinkPanel';
 import { embedCard, youtubeEmbedSrc, facebookPluginSrc } from '../../api/embeds';
 import { colors, fonts, radius } from '../../theme';
 
@@ -65,7 +66,15 @@ export default function EmbedPlayer({ postId, embed, autoplay = false, fill = fa
         </View>
       ) : (
         <Pressable onPress={start} style={frameStyle} accessibilityRole="button" accessibilityLabel={`Play ${card.title || card.label + ' video'}`}>
-          {card.thumbnailUrl ? <Image source={{ uri: card.thumbnailUrl }} style={styles.fill} resizeMode="cover" /> : <View style={[styles.fill, styles.fallback]} />}
+          {card.thumbnailUrl ? <Image source={{ uri: card.thumbnailUrl }} style={styles.fill} resizeMode="cover" /> : (
+            // Facebook gives no thumbnail: a clean branded poster (mark + name); the title shows below when there is one
+            <View style={[styles.fill, styles.fallback]}>
+              <View style={styles.posterBrand}>
+                <FacebookMark size={22} />
+                <Text style={styles.posterLabel}>Facebook</Text>
+              </View>
+            </View>
+          )}
           <View style={styles.scrim} pointerEvents="none" />
           <View style={styles.playWrap} pointerEvents="none">
             <View style={styles.playBtn}><Icon name="play" size={26} color={colors.nightFg} fill={colors.nightFg} /></View>
@@ -85,6 +94,8 @@ const styles = StyleSheet.create({
   frameFill: { flex: 1, width: '100%', backgroundColor: colors.night, overflow: 'hidden' },
   fill: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   fallback: { backgroundColor: colors.nightRaised },
+  posterBrand: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  posterLabel: { color: colors.nightFg, fontSize: 13, fontWeight: '700', letterSpacing: 0.3 },
   scrim: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(42,27,18,0.28)' },
   playWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   playBtn: { width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(42,27,18,0.7)', alignItems: 'center', justifyContent: 'center', paddingLeft: 4 },

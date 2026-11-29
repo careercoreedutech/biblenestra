@@ -3640,3 +3640,46 @@ CREATE TABLE IF NOT EXISTS training_ad_progress (
 ALTER TABLE paystack_payments DROP CONSTRAINT IF EXISTS paystack_payments_kind_check;
 ALTER TABLE paystack_payments ADD CONSTRAINT paystack_payments_kind_check CHECK (kind IN ('wallet','membership','plus','membership_fee','creator_plan','training'));
 -- ===== END R5 TRAINING =====
+-- ===== R5 PLUS =====
+-- BIBLENESTRA PLUS ON THE STORES (client decision 29 Nov): Google Play Billing on Android, Apple In-App Purchase on
+-- iPhone. Code: backend/src/lib/plusStore.js, play.js, apple.js; routes/plusStore.js. Paystack is no longer used for Plus
+-- checkout; existing Paystack Plus rows keep their access until current_period_end.
+-- One row per store purchase: Google purchase token or Apple original transaction id (idempotent per store reference).
+CREATE TABLE IF NOT EXISTS plus_store_subscriptions (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  platform         text NOT NULL CHECK (platform IN ('android','ios')),
+  store_ref        text NOT NULL,
+  product_id       text NOT NULL,
+  plan_id          text NOT NULL CHECK (plan_id IN ('weekly','monthly','yearly')),
+  status           text NOT NULL CHECK (status IN ('active','cancelled','on_hold','pending','expired','refunded')),
+  auto_renew       boolean NOT NULL DEFAULT false,
+  expires_at       timestamptz,
+  latest_ref       text,
+  environment      text,
+  in_trial         boolean NOT NULL DEFAULT false,
+  acknowledged     boolean NOT NULL DEFAULT false,
+  test             boolean NOT NULL DEFAULT false,
+  signed_at        timestamptz NOT NULL DEFAULT now(),
+  last_checked_at  timestamptz,
+  raw              jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (platform, store_ref)
+);
+CREATE INDEX IF NOT EXISTS plus_store_user ON plus_store_subscriptions (user_id, status);
+CREATE INDEX IF NOT EXISTS plus_store_check ON plus_store_subscriptions (last_checked_at) WHERE status IN ('active','cancelled','on_hold','pending');
+-- Audit trail: every store verification, notification and cron change. A notification id is stored once (dedupe).
+CREATE TABLE IF NOT EXISTS plus_store_events (
+  id         bigserial PRIMARY KEY,
+  provider   text NOT NULL CHECK (provider IN ('play','apple')),
+  event_id   text,
+  store_ref  text,
+  kind       text NOT NULL,
+  status     text,
+  payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS plus_store_events_dedupe ON plus_store_events (provider, event_id) WHERE event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS plus_store_events_ref ON plus_store_events (store_ref, created_at);
+-- ===== END R5 PLUS =====

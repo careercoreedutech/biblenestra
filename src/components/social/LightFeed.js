@@ -617,7 +617,7 @@ export function ReelsStrip({ videos = [], userName, userAvatar, onOpen, onCreate
           <View style={styles.reelsIcon}>
             <Icon name="play" size={12} color={WHITE} />
           </View>
-          <Text style={styles.reelsTitle}>Reels</Text>
+          <Text style={styles.reelsTitle} numberOfLines={1}>Reels</Text>
         </View>
         <PressScale onPress={onSeeAll} hitSlop={8} scaleTo={0.93} style={styles.reelsSeeAll} accessibilityLabel="See all videos">
           <Text style={styles.reelsSeeAllText}>See all</Text>
@@ -941,7 +941,7 @@ const styles = StyleSheet.create({
   reelsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, marginBottom: 10 },
   reelsTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   reelsIcon: { width: 22, height: 22, borderRadius: 7, backgroundColor: colors.rose, alignItems: 'center', justifyContent: 'center', paddingLeft: 1 },
-  reelsTitle: { fontFamily: fonts.serifBold, fontSize: 18, lineHeight: 23, color: colors.fg, letterSpacing: -0.3 },
+  reelsTitle: { fontFamily: fonts.serifBold, fontSize: 18, lineHeight: 23, color: colors.fg, flexShrink: 0, paddingRight: 2 }, // no negative letterSpacing: Android wrapped it as "Reel / s"
   reelsSeeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 },
   reelsSeeAllText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   reelsRow: { gap: 8, paddingHorizontal: 12 },

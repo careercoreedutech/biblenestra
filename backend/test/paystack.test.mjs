@@ -8,7 +8,7 @@ import { createApp } from '../src/index.js';
 import { makeDb, makeBucket } from '../dev/local-env.mjs';
 import { makeFakePaystack } from '../dev/fake-paystack.mjs';
 import { q, one } from '../src/lib/db.js';
-import { runPaystackRenewals, runPaystackReminders, settlePayment } from '../src/lib/paystackCheckout.js';
+import { runPaystackRenewals, runPaystackReminders, settlePayment, activatePlus } from '../src/lib/paystackCheckout.js';
 import { PAYSTACK_ADMIN_SCRIPT } from '../src/lib/paystackAdminPage.js';
 
 let env; let fake; const app = createApp();
@@ -208,24 +208,25 @@ test('memberships: Paystack checkout gives access after payment; card renews', a
   assert.equal((await one(env, 'SELECT auto_renew FROM membership_subscriptions WHERE id = $1', [sub.id])).auto_renew, false);
 });
 
-test('BibleNestra Plus: plans, checkout, premium on /me, cancel', async () => {
-  const p = await call('bola', 'GET', '/plus');
-  assert.deepEqual(p.json.plans.map((x) => x.id), ['yearly', 'weekly']);
-  assert.equal(p.json.plans[0].priceText, '₦25,000'); assert.match(p.json.plans[0].badge, /^Save \d+%$/);
+test('BibleNestra Plus is sold by the stores: Paystack checkout is off; older Paystack Plus keeps access and can be cancelled', async () => {
+  const p = await call('bola', 'GET', '/plus?platform=android');
+  assert.deepEqual(p.json.plans.map((x) => x.id), ['weekly', 'monthly', 'yearly']);
+  assert.equal(p.json.plans[0].productId, 'bn_plus_weekly'); assert.equal(p.json.plans[0].trialDays, 3);
+  assert.equal(p.json.store.available, false); // no Play keys in this test environment
   assert.equal(p.json.billingEmail, 'bola@example.com');
   assert.equal(p.json.premium, false);
   const r = await call('bola', 'POST', '/plus/checkout', { planId: 'weekly' });
-  assert.equal(r.status, 201, JSON.stringify(r.json));
-  await pay(r.json.checkout.reference, 'card'); await call(null, 'GET', `/pay/paystack/return?reference=${r.json.checkout.reference}`);
-  const me = await call('bola', 'GET', '/me');
-  assert.equal(me.json.premium, true);
-  const plus = (await call('bola', 'GET', '/plus')).json;
-  assert.equal(plus.subscription.autoRenew, true); assert.equal(plus.subscription.planId, 'weekly');
-  assert.equal((await call('bola', 'POST', '/plus/checkout', { planId: 'weekly' })).json.code, 'ALREADY_SUBSCRIBED');
+  assert.equal(r.status, 409); assert.equal(r.json.code, 'PLUS_STORE_ONLY');
+  // a Paystack Plus subscription from before the change keeps its access until the period ends
+  const plan = await one(env, `SELECT * FROM plus_plans WHERE id = 'weekly'`);
+  await activatePlus(env, { userId: ids.bola, plan, provider: 'paystack', amountMinor: Number(plan.price_minor), currency: plan.currency, paymentRef: 'bnp-legacy-1' });
+  assert.equal((await call('bola', 'GET', '/me')).json.premium, true);
+  const legacy = (await call('bola', 'GET', '/plus')).json;
+  assert.equal(legacy.subscription.provider, 'paystack'); assert.equal(legacy.subscription.renewsOn, null); assert.equal(legacy.subscription.autoRenew, false);
   const c = await call('bola', 'POST', '/plus/cancel');
   assert.equal(c.json.subscription.status, 'cancelled'); assert.equal(c.json.subscription.hasAccess, true);
-  assert.equal((await call('bola', 'GET', '/me')).json.premium, true); // keeps Plus until the week ends
-  // admin edits the price
+  assert.equal((await call('bola', 'GET', '/me')).json.premium, true); // keeps Plus until the period ends
+  // admin edits the Paystack price list (kept for the admin tab)
   const e = await call('boss', 'PATCH', '/admin/api/paystack/plus-plans/weekly', { priceMinor: 200000 });
   assert.equal(e.json.items.find((x) => x.id === 'weekly').priceMinor, 200000);
 });
@@ -236,7 +237,7 @@ test('admin switch pauses all in-app payments at once', async () => {
   const p = await call('ada', 'GET', '/wallet/products?wallet=gift_coins');
   assert.equal(p.json.methods[0].available, false); assert.match(p.json.methods[0].note, /Paused/);
   assert.equal((await call('ada', 'POST', '/wallet/purchase', { productId: 'gift_coins_500', provider: 'paystack', idempotencyKey: 'k_ada_paused' })).json.code, 'PAYMENTS_PAUSED');
-  assert.equal((await call('ada', 'POST', '/plus/checkout', { planId: 'yearly' })).json.code, 'PAYMENTS_PAUSED');
+  assert.equal((await call('ada', 'POST', '/plus/checkout', { planId: 'yearly' })).json.code, 'PLUS_STORE_ONLY'); // Plus is not a Paystack purchase any more
   await call('boss', 'PUT', '/admin/api/paystack/in-app', { on: true });
   assert.equal((await call('ada', 'GET', '/wallet/products?wallet=gift_coins')).json.methods[0].available, true);
   const ov = await call('boss', 'GET', '/admin/api/paystack/overview');
@@ -249,7 +250,7 @@ test('without keys: "coming soon", nothing starts', async () => {
   try {
     const p = await call('ada', 'GET', '/wallet/products?wallet=gift_coins');
     assert.deepEqual(p.json.methods.map((m) => [m.id, m.available, m.note]), [['paystack', false, 'Coming soon']]);
-    assert.equal((await call('ada', 'POST', '/plus/checkout', { planId: 'yearly' })).json.code, 'PAYMENTS_NOT_CONFIGURED');
+    assert.equal((await call('ada', 'POST', '/plus/checkout', { planId: 'yearly' })).json.code, 'PLUS_STORE_ONLY');
   } finally { env.PAYSTACK_SECRET_KEY = saved.k; env.__paystackFetch = saved.f; }
 });
 
@@ -263,7 +264,8 @@ test('a retried grant (applied but not marked done) never extends a plan or cred
   });
   const done = await q(env, `SELECT DISTINCT ON (kind) reference, kind FROM paystack_payments
       WHERE status = 'success' AND purpose IS DISTINCT FROM 'renewal' ORDER BY kind, created_at DESC`);
-  assert.deepEqual(done.map((d) => d.kind).sort(), ['membership', 'plus', 'wallet']);
+  // Plus is no longer bought through Paystack, so only the other kinds can have a successful Paystack payment here
+  assert.deepEqual(done.map((d) => d.kind).sort(), ['membership', 'wallet']);
   for (const d of done) {
     const before = await snap();
     // the grant went through but the "done" mark never landed → row stuck in 'processing', re-claimable after 2 minutes

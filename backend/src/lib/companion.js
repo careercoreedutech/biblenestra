@@ -500,7 +500,11 @@ export function composePrompt(part, { message, analysis, verses }) {
       + ' Return JSON: {"encouragement": string (2 short paragraphs, second person, warm, hopeful, no clichés), "prayer": string (a first-person prayer they can pray, 120-180 words, ending with "Amen.")}');
     return head.join('\n');
   }
-  head.push('', 'For each scripture below, explain in 2-3 sentences how it speaks to THIS person’s situation (refer to their details; do not re-quote the verse).');
+  // CLIENT (29 Nov): "This scripture is God speaking to you, not speaking to the person." Address the reader directly.
+  head.push('', 'For each scripture below, write 2-3 sentences of God’s word spoken directly TO the reader about their situation:'
+    + ' always second person ("you", "your"), as if God is speaking to them through this verse — for example "God is reminding you…",'
+    + ' "The Lord sees your…", "Here He tells you…". Refer to their actual details. Never write "the person", "they", "their" or'
+    + ' "this scripture encourages…", and do not re-quote the verse.');
   verses.forEach((v, i) => head.push(`${i + 1}. ${v.label} — "${v.text}"`));
   head.push('Return JSON: {"explanations": [{"ref": string (exactly as given, e.g. "' + verses[0].label + '"), "explanation": string}] (one per scripture, same order)}');
   return head.join('\n');
@@ -510,6 +514,20 @@ export function composeSlice(part, verses) {
   if (part === 'x1') return verses.slice(0, 4);
   if (part === 'x2') return verses.slice(4);
   return verses;
+}
+
+/**
+ * Safety net for "How this speaks to you" (client, 29 Nov): if the model still slips into describing "the person",
+ * turn the common phrasings into direct address. Prompts ask for second person; this only fixes the leftovers.
+ */
+export function toSecondPerson(t) {
+  return String(t)
+    .replace(/\b(the|this) (person|reader|individual|user)['’]s\b/gi, 'your')
+    .replace(/\b(the|this) (person|reader|individual|user)\b/gi, 'you')
+    .replace(/\bencourages you to\b/gi, 'invites you to')
+    .replace(/\byou is\b/gi, 'you are').replace(/\byou has\b/gi, 'you have').replace(/\byou feels\b/gi, 'you feel')
+    .replace(/\byou needs\b/gi, 'you need').replace(/\byou finds\b/gi, 'you find').replace(/\byou was\b/gi, 'you were')
+    .replace(/(^|[.!?]\s+)you\b/g, (m, a) => `${a}You`); // capitals last, after the verb fixes
 }
 
 export function cleanCompose(part, raw, verses) {
@@ -522,7 +540,7 @@ export function cleanCompose(part, raw, verses) {
     const byRef = list.find((x) => x && typeof x === 'object' && canonicalRef(x.ref) === v.ref);
     const e = byRef || list[i];
     const text = typeof e === 'string' ? e : e && (e.explanation || e.text);
-    if (typeof text === 'string' && text.trim()) out[v.ref] = text.trim().slice(0, 900);
+    if (typeof text === 'string' && text.trim()) out[v.ref] = toSecondPerson(text.trim()).slice(0, 900);
   });
   return { explanations: out };
 }
