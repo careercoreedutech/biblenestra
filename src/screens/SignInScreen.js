@@ -1,7 +1,7 @@
 import { isDarkScheme } from '../design/palette';
 // Sign-in (online mode), rebuilt in the Figma design (SignIn + SignUp in routes.tsx): chapel art header,
 //   "Welcome home" / "Continue your journey", email + password (Sign in, Forgot password), then
-//   "or continue with": Google · Apple (iOS only, Apple requires it when another social login is offered) ·
+//   "or continue with": Google · Apple (every platform; Apple requires it on iOS when another social login is offered) ·
 //   email sign-in code, the Terms / Privacy links, and "Create an account" — a two-step sign-up: account
 //   details (email, password, consent), then the 6-digit email code that verifies the address.
 //
@@ -22,7 +22,9 @@ import { d, df, images, fillImage, Eyebrow } from '../design/sanctuary';
 import { colors } from '../theme'; // APPEARANCE (item 14): palette tokens
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const SHOW_APPLE = Platform.OS === 'ios';
+// CLIENT (29 Nov): Apple and Google sign-up on every device. On Android and the web, Apple opens its secure web
+// sign-in page through Clerk (the same flow as Google); on iPhone it is the same button.
+const SHOW_APPLE = true;
 const PLACEHOLDER = (isDarkScheme() ? '#737373' : '#A39A8F');
 
 function GoogleGlyph({ size = 18 }) {
@@ -297,7 +299,7 @@ export function SignInView({ onGoogle, onApple, onSendCode, onVerifyCode, onPass
         <View style={styles.or}><View style={styles.orLine} /><Text style={styles.orText}>or continue with</Text><View style={styles.orLine} /></View>
         <View style={styles.providers}>
           <ProviderRow label="Continue with Google" tile={<GoogleGlyph />} tileBg="#FFF0E3" title="Continue with Google" sub="Fast, secure sign in" busy={busy === 'google'} disabled={!!busy} onPress={() => run('google', onGoogle)} />
-          {showApple ? <ProviderRow label="Continue with Apple" tile={<AppleGlyph />} tileBg={d.ink} title="Continue with Apple" sub="Keep your email private" busy={busy === 'apple'} disabled={!!busy} onPress={() => run('apple', onApple)} /> : null}
+          {showApple ? <ProviderRow label="Continue with Apple" tile={<AppleGlyph />} tileBg="#111111" title="Continue with Apple" sub="Keep your email private" busy={busy === 'apple'} disabled={!!busy} onPress={() => run('apple', onApple)} /> : null}
           <ProviderRow label="Email me a sign-in code" tile={<MailGlyph />} tileBg={d.gold} title="Email me a sign-in code" sub="No password needed" busy={busy === 'email'} disabled={!!busy} onPress={emailCode} />
         </View>
         <Text style={styles.legal}>
@@ -337,6 +339,15 @@ export function SignInView({ onGoogle, onApple, onSendCode, onVerifyCode, onPass
           </Text>
         </Pressable>
         <PrimaryButton label="Continue" icon="arrow-right" busy={busy === 'password'} disabled={!emailOk || password.length < 8 || !consent || !!busy} onPress={passwordAuth} />
+        {/* CLIENT (29 Nov): sign up with Google or Apple right here (no password to create) */}
+        <View style={styles.or}><View style={styles.orLine} /><Text style={styles.orText}>or sign up with</Text><View style={styles.orLine} /></View>
+        <View style={styles.providers}>
+          <ProviderRow label="Sign up with Google" tile={<GoogleGlyph />} tileBg="#FFF0E3" title="Sign up with Google" sub="Use your Google account" busy={busy === 'google'} disabled={!!busy} onPress={() => run('google', onGoogle)} />
+          {showApple ? <ProviderRow label="Sign up with Apple" tile={<AppleGlyph />} tileBg="#111111" title="Sign up with Apple" sub="Keep your email private" busy={busy === 'apple'} disabled={!!busy} onPress={() => run('apple', onApple)} /> : null}
+        </View>
+        <Text style={styles.legal}>
+          By signing up with Google or Apple, you agree to the <Text style={styles.legalLink} onPress={() => open(TERMS_URL)} accessibilityRole="link">Terms of Service</Text> and <Text style={styles.legalLink} onPress={() => open(PRIVACY_URL)} accessibilityRole="link">Privacy Policy</Text>.
+        </Text>
         <Text style={styles.footText}>
           Already have an account? <Text style={styles.footLink} onPress={() => setStep('signin')} accessibilityRole="link">Sign in</Text>
         </Text>
@@ -427,7 +438,11 @@ export default function SignInScreen() {
     try {
       res = await startSSOFlow({ strategy, redirectUrl: AuthSession.makeRedirectUri({ path: 'sso-callback' }) });
     } catch (e) {
-      throw new Error(clerkMessage(e, 'Sign-in was interrupted — please try again'));
+      // the provider is not switched on in the Clerk dashboard yet: say so plainly
+      const raw = clerkMessage(e, '');
+      const name = strategy === 'oauth_apple' ? 'Apple' : 'Google';
+      if (/not enabled|not allowed|allowed values|strategy/i.test(raw)) throw new Error(`${name} sign-in isn’t switched on yet. Use another way to sign in for now.`);
+      throw new Error(raw || 'Sign-in was interrupted — please try again');
     }
     if (res && res.createdSessionId) {
       await (res.setActive || setActive)({ session: res.createdSessionId });
