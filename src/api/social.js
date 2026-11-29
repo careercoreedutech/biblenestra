@@ -1,5 +1,6 @@
 // SOCIAL (round 3) API helpers: person profiles, comment likes, who-liked lists, profile images.
 // Every helper takes the authed `request` from useApi() (online / dev-online modes only).
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -102,6 +103,7 @@ async function cropTo(asset, ratio, outWidth) {
 export async function pickProfileImage(kind) {
   await ensureLibrary();
   const banner = kind === 'banner';
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: false,

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getExtras, waitAdsConfig } from './remote';
+import { consumeExternalTrip } from '../ui/externalTrip';
 
 const DAY_KEY = 'bn.plans.gate.day.v1';
 let shownThisLaunch = false; // module state: a cold start (a fresh JS bundle) shows the page at most once
@@ -53,14 +54,10 @@ export function usePlansLaunchGate({ ready, onboarded, signedIn, premium }) {
 }
 
 // ─── PLANS PAGE ON RETURN (client, 28 Nov: "when a person goes out and comes back, he should see the subscription page")
-// When the app comes back to the foreground after at least extras.plansPage.resumeAfterSec seconds away (default 60),
+// When the app comes back to the foreground after at least extras.plansPage.resumeAfterSec seconds away (default 5),
 // a signed-in member without Plus sees the Plans page again; "Continue free" plays one ad (App.js). Never on a return
 // from a Paystack (or other) checkout: those flows call markExternalTrip() before leaving and endExternalTrip() after.
-let externalUntil = 0;
-/** A checkout or other flow is opening outside the app: the return must not show the Plans page. */
-export function markExternalTrip(ms = 30 * 60 * 1000) { externalUntil = Date.now() + ms; }
-/** The flow came back: returns count again (after a short grace, so the same return is still covered). */
-export function endExternalTrip() { externalUntil = Date.now() + 3000; }
+export { markExternalTrip, endExternalTrip } from '../ui/externalTrip';
 
 /** → [show, dismiss]. Watches the app going to the background and coming back. */
 export function usePlansResumeGate({ ready, onboarded, signedIn, premium }) {
@@ -79,10 +76,10 @@ export function usePlansResumeGate({ ready, onboarded, signedIn, premium }) {
       leftAt.current = 0;
       const s = live.current;
       if (!s.ready || !s.onboarded || !s.signedIn || s.premium) return;
-      if (Date.now() < externalUntil) return; // back from a checkout or another flow that left the app on purpose
+      if (consumeExternalTrip()) return; // back from a checkout, the photo picker or a file picker
       const cfg = getExtras().plansPage || {};
       if (cfg.enabled === false || cfg.onResume === false) return;
-      const minAway = (Number.isFinite(cfg.resumeAfterSec) ? cfg.resumeAfterSec : 60) * 1000;
+      const minAway = (Number.isFinite(cfg.resumeAfterSec) ? cfg.resumeAfterSec : 5) * 1000; // client: every return (5s skips screen flickers)
       if (away >= minAway) setShow(true);
     });
     return () => { if (sub && typeof sub.remove === 'function') sub.remove(); };

@@ -1,3 +1,4 @@
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { isDarkScheme } from '../design/palette';
 // MEDIA LIBRARY screens — Audio Library + Christian Books (PDF), personal and group uploads.
 //   MediaLibrary   hub: Audio | Books, search, continue, featured, categories (Play All), my uploads, my groups
@@ -432,6 +433,7 @@ export function MediaUploadScreen({ params = {} }) {
     setErr(null);
     try {
       const DocumentPicker = require('expo-document-picker'); // eslint-disable-line global-require
+      markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
       const res = await DocumentPicker.getDocumentAsync({ type: kind === 'pdf' ? 'application/pdf' : 'audio/*', copyToCacheDirectory: true, multiple: false });
       if (res.canceled || !res.assets || !res.assets[0]) return;
       const a = res.assets[0];

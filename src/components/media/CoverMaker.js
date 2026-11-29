@@ -11,6 +11,7 @@
 //       2. "Templates" — pick one of 10 designs, add your own picture, title and subtitle, adjust the colour
 //     The design is rendered to a 1080×1080 JPEG with react-native-view-shot (html2canvas on web).
 //   The caller uploads the returned uri, e.g. useLibraryApi().uploadCover(uri) → R2 image key.
+import { markExternalTrip } from '../../ui/externalTrip'; // PLANS ON RETURN
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -187,6 +188,7 @@ async function pickPicture(square) {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) throw new Error('Allow photo library access in Settings to choose a picture');
   }
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: square && Platform.OS !== 'web', aspect: [1, 1], quality: 0.9 });
   if (res.canceled || !res.assets || !res.assets[0]) return null;
   return res.assets[0].uri;

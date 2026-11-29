@@ -392,7 +392,7 @@ membershipsApp.get('/memberships/manage', async (c) => {
   const me = c.get('user');
   const admin = isPlatformAdmin(me);
   if (!admin && !publicCreation(c.env)) throw forbidden('Only admins can manage memberships', 'ADMIN_ONLY');
-  const rows = await q(c.env, `SELECT * FROM memberships ${admin ? '' : 'WHERE owner_id = $1'} ORDER BY created_at DESC LIMIT 300`, admin ? [] : [me.id]);
+  const rows = await q(c.env, `SELECT * FROM memberships ${admin ? '' : "WHERE owner_id = $1 AND (group_settings->>'deletedAt') IS NULL"} ORDER BY created_at DESC LIMIT 300`, admin ? [] : [me.id]);
   const items = [];
   for (const r of rows) items.push(await manageShape(c, r));
   return c.json({
@@ -474,13 +474,39 @@ membershipsApp.post('/memberships/manage/:id/:action{publish|archive|draft}', as
     await assertCreatorCanCreate(c.env, { userId: m.owner_id || me.id, exempt: isPlatformAdmin(me) }); // CREATOR PLANS: publishing needs the same plan gate as creating
     await assertCreationFeePaid(c.env, m, plans); // creation fee (Development Update v1, item 4.2): 402 until paid
     const fresh = await ensureConversations(c.env, m, me);
-    await q(c.env, `UPDATE memberships SET status = 'published', published_at = COALESCE(published_at, now()), updated_at = now() WHERE id = $1`, [fresh.id]);
+    await q(c.env, `UPDATE memberships SET status = 'published', published_at = COALESCE(published_at, now()), updated_at = now(),
+      group_settings = COALESCE(group_settings, '{}'::jsonb) - 'deletedAt' - 'deletedBy' WHERE id = $1`, [fresh.id]);
   } else {
     await q(c.env, `UPDATE memberships SET status = $2, updated_at = now() WHERE id = $1`, [m.id, action === 'archive' ? 'archived' : 'draft']);
   }
   await recomputeStats(c.env, m.id);
   if (isPlatformAdmin(me)) await audit(c.env, me, `membership.${action}`, 'membership', m.id, { title: m.title });
   return c.json(await manageShape(c, await one(c.env, 'SELECT * FROM memberships WHERE id = $1', [m.id])));
+});
+
+// DELETE A MEMBERSHIP (client, 29 Nov: owners can delete from a long-press and from settings).
+//   - Refused (409 HAS_PAID_MEMBERS) while anyone else still has PAID access: they paid for that time. The owner can
+//     archive it instead (no new joins) and delete once those periods end. Platform admins may pass ?force=1.
+//   - Otherwise it is a soft delete: status 'archived' (gone from the catalogue and from search), marked deletedAt in
+//     group_settings (gone from the owner's Manage list). Payments, subscriptions and chats are kept for the records,
+//     and a platform admin can restore it by publishing it again.
+membershipsApp.delete('/memberships/manage/:id', async (c) => {
+  const me = c.get('user');
+  const m = await managed(c, uuidParam(c));
+  const paid = await one(c.env, `SELECT count(*)::int AS n, max(expires_at) AS until FROM membership_subscriptions
+    WHERE membership_id = $1 AND user_id <> $2 AND COALESCE(amount_minor, 0) > 0
+      AND status IN ('active','trialing','cancelled') AND (expires_at IS NULL OR expires_at > now())`, [m.id, m.owner_id || me.id]);
+  const force = isPlatformAdmin(me) && c.req.query('force') === '1';
+  if (paid && paid.n > 0 && !force) {
+    const until = paid.until ? new Date(paid.until).toISOString() : null;
+    throw new ApiError(409, 'HAS_PAID_MEMBERS', `${paid.n} ${paid.n === 1 ? 'member has' : 'members have'} paid access${until ? ` until ${new Date(paid.until).toLocaleDateString('en-GB')}` : ''}. Archive it now and delete it when their time ends.`, { paidMembers: paid.n, until });
+  }
+  await q(c.env, `UPDATE memberships SET status = 'archived', updated_at = now(),
+      group_settings = COALESCE(group_settings, '{}'::jsonb) || jsonb_build_object('deletedAt', now()::text, 'deletedBy', $2::text)
+    WHERE id = $1`, [m.id, me.id]);
+  await recomputeStats(c.env, m.id);
+  await audit(c.env, me, 'membership.delete', 'membership', m.id, { title: m.title, forced: force });
+  return c.json({ ok: true, id: m.id });
 });
 
 // ----- plans -----

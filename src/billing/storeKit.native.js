@@ -10,6 +10,7 @@
 //   finishPurchase(purchase)           → tells the store the purchase is delivered (after the server has verified it)
 //   availablePurchases(productIds)     → the active Plus purchases on this store account (restore)
 //   openManageSubscriptions(productId) → opens the Play / App Store subscription page
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 
 let IAP = null;
@@ -75,6 +76,7 @@ export async function purchaseSubscription({ productId, offerToken }) {
   const request = Platform.OS === 'android'
     ? { sku: productId, subscriptionOffers: [{ sku: productId, offerToken }] }
     : { sku: productId, andDangerouslyFinishTransactionAutomaticallyIOS: false };
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the store's purchase sheet
   const r = await IAP.requestSubscription(request);
   const purchase = Array.isArray(r) ? r[0] : r;
   if (!purchase) throw Object.assign(new Error('No purchase came back from the store'), { code: 'E_NO_PURCHASE' });

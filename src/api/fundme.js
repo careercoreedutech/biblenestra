@@ -1,6 +1,7 @@
 // FUND ME (round 3) — API helpers for fundraisers. Online / dev-online: talks to the Worker
 // (backend/src/routes/fundme.js). Local mode: an in-memory demo with a seeded sample fundraiser so the screens
 // can be reviewed offline (nothing leaves the device, no money moves).
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
@@ -59,6 +60,7 @@ const changed = () => listeners.forEach((cb) => { try { cb(); } catch (e) { /* i
 // ---------- PDF picking / upload ----------
 /** Pick one PDF → { uri, name, size, mimeType, file? } | null */
 export async function pickPdf() {
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets || !res.assets[0]) return null;
   const a = res.assets[0];

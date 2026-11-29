@@ -611,11 +611,65 @@ export function MembershipSettingsScreen({ params = {} }) {
           ) : null}
         </Card>
       ) : null}
+
+      {g.me.role === 'owner' ? <DeleteMembership id={params.id} title={g.title} /> : null}
     </Screen>
   );
 }
 
+// DELETE (client, 29 Nov): the owner can delete the membership from settings (also in the long-press menu on Manage).
+// The server refuses while other people still have paid access, and says until when.
+function DeleteMembership({ id, title }) {
+  const nav = useNav();
+  const toast = useToast();
+  const api = useApi();
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (method, path, okMsg) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await api.request(method, path);
+      membershipsChanged();
+      toast.show(okMsg, { icon: 'check' });
+      nav.reset();
+      nav.push('MembershipHub', {});
+    } catch (e) {
+      toast.show(friendly(e, 'That didn’t work. Try again.'), { tone: 'error', duration: 6000 });
+      setConfirm(false);
+    } finally { setBusy(false); }
+  };
+  return (
+    <Card title="Danger zone" sub="Archive hides the membership from the catalogue so nobody new can join. Delete also removes it from your list.">
+      {confirm ? (
+        <View>
+          <Text style={s.dangerNote}>{`Delete “${title}”? New people can no longer find or join it, and it leaves your list. Payment records are kept. This can’t be undone from the app.`}</Text>
+          <View style={s.dangerRow}>
+            <Button small kind="ghost" label="Keep it" onPress={() => setConfirm(false)} style={{ flex: 1 }} />
+            <Pressable onPress={() => run('DELETE', `/memberships/manage/${id}`, 'Membership deleted')} accessibilityRole="button" accessibilityLabel="Yes, delete membership" style={[s.dangerBtn, { flex: 1 }]}>
+              <Text style={s.dangerBtnText}>{busy ? 'Deleting…' : 'Yes, delete'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <View>
+          <Pressable onPress={() => run('POST', `/memberships/manage/${id}/archive`, 'Archived. People can no longer find or join it.')} style={s.linkRow} accessibilityRole="button">
+            <Icon name="lock" size={17} color={colors.primary} /><Text style={s.linkRowText}>Archive membership</Text>
+          </Pressable>
+          <Pressable onPress={() => setConfirm(true)} style={s.linkRow} accessibilityRole="button">
+            <Icon name="trash" size={17} color="#C2410C" /><Text style={[s.linkRowText, { color: '#C2410C' }]}>Delete membership</Text>
+          </Pressable>
+        </View>
+      )}
+    </Card>
+  );
+}
+
 const s = StyleSheet.create({
+  dangerNote: { fontFamily: df.sans, fontSize: 13, lineHeight: 20, color: d.ink, marginBottom: 12 },
+  dangerRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
+  dangerBtn: { height: 40, borderRadius: 14, backgroundColor: '#C2410C', alignItems: 'center', justifyContent: 'center' },
+  dangerBtnText: { fontFamily: df.sansBold, fontSize: 13, color: '#FFFFFF' },
   link: { color: d.plum, fontFamily: df.sansBold, fontSize: 12 },
   lead: { fontFamily: df.sans, fontSize: 13, color: d.muted, lineHeight: 20, marginBottom: 12 },
   welcomeWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 18, backgroundColor: 'rgba(40,26,17,0.35)' },

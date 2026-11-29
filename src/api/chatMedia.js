@@ -3,6 +3,7 @@
 // GET /chat/media/<key> — members only, which is why viewing them needs the auth header:
 //   native → Image / expo-av sources carry `headers`
 //   web    → fetch with the header, then show a blob: URL (cached per key for the session)
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { useEffect, useState } from 'react';
@@ -105,6 +106,7 @@ export const MAX_CHAT_VIDEO = 95 * 1024 * 1024;
 export async function pickChatFile({ video = false } = {}) {
   // eslint-disable-next-line global-require
   const DocumentPicker = require('expo-document-picker');
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await DocumentPicker.getDocumentAsync({ type: video ? 'video/*' : '*/*', copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets || !res.assets[0]) return null;
   const a = res.assets[0];

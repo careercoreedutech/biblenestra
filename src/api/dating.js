@@ -2,6 +2,7 @@
 //   useDatingHome()                      GET /dating/me → { profile, plan, balances, prices, rules, swipes, likes, boost, counts, options }
 //   datingChanged()                      every Find Love hook reloads (call after a swipe / purchase / profile change)
 //   dating.*(api, …)                     the calls below (every coin use carries an idempotency key; confirm first in the UI)
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
@@ -91,6 +92,7 @@ export async function takeLivePhoto({ front = true } = {}) {
     const p = await ImagePicker.requestCameraPermissionsAsync();
     if (!p.granted) throw new Error('Allow camera access in Settings to take your verification photo');
   }
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'], quality: 0.85, allowsEditing: false,
     cameraType: ImagePicker.CameraType ? (front ? ImagePicker.CameraType.front : ImagePicker.CameraType.back) : undefined,

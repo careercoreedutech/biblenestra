@@ -11,7 +11,7 @@ import { registerConfig, getConfig } from './wallet.js';
 export const DEFAULT_AD_EXTRAS = Object.freeze({
   // 'launch' = every cold start, 'daily' = once per calendar day. onResume (client, 28 Nov): also when someone leaves
   // the app and comes back after at least resumeAfterSec seconds (never on a return from Paystack or another checkout).
-  plansPage: { enabled: true, frequency: 'launch', onResume: true, resumeAfterSec: 60 },
+  plansPage: { enabled: true, frequency: 'launch', onResume: true, resumeAfterSec: 5 },
   extraBooks: { enabled: true, minGapSeconds: 5, onOpen: true, onChapter: true },
   houseSkipAfterSec: 5, // countdown before a house ad can be closed
 });

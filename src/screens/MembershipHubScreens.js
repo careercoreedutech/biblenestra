@@ -133,14 +133,14 @@ function ExploreTab({ nav }) {
 // LONG-PRESS MENU (client, 29 Nov: "long press a membership to pin, delete etc"): pins and removed rows are kept on this
 // device; "Cancel renewal" uses POST /memberships/:id/cancel (access stays until the paid period ends).
 const MINE_PREFS_KEY = 'bn.memberships.mine.v1';
-function useMinePrefs() {
+function useMinePrefs(key = MINE_PREFS_KEY) {
   const [prefs, setPrefs] = useState({ pinned: [], hidden: [] });
   useEffect(() => {
-    AsyncStorage.getItem(MINE_PREFS_KEY)
+    AsyncStorage.getItem(key)
       .then((v) => { try { const p = JSON.parse(v || '{}'); setPrefs({ pinned: p.pinned || [], hidden: p.hidden || [] }); } catch (e) { /* keep defaults */ } })
       .catch(() => {});
   }, []);
-  const save = (next) => { setPrefs(next); AsyncStorage.setItem(MINE_PREFS_KEY, JSON.stringify(next)).catch(() => {}); };
+  const save = (next) => { setPrefs(next); AsyncStorage.setItem(key, JSON.stringify(next)).catch(() => {}); };
   const toggle = (list, id) => (list.includes(id) ? list.filter((x) => x !== id) : [id, ...list]);
   return {
     prefs,
@@ -431,13 +431,30 @@ function ManageTab() {
   const [items, setItems] = useState(null);
   const [error, setError] = useState(null);
   const [openId, setOpenId] = useState(null);
+  // OWNER MENU (client, 29 Nov): press and hold one of your memberships → pin, settings, archive / publish, delete
+  const { prefs, togglePin } = useMinePrefs('bn.memberships.owned.v1');
+  const [menu, setMenu] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const closeMenu = () => { setMenu(null); setConfirmDelete(false); };
+  const act = async (fn, okMsg) => {
+    if (busy) return;
+    setBusy(true);
+    try { await fn(); if (okMsg) toast.show(okMsg, { icon: 'check' }); membershipsChanged(); load(); closeMenu(); }
+    catch (e) { toast.show(friendly(e, 'That didn’t work. Try again.'), { tone: 'error', duration: 6000 }); setConfirmDelete(false); }
+    finally { setBusy(false); }
+  };
   const load = () => api.request('GET', '/memberships/manage').then((r) => { setItems(r.items || []); setError(null); }).catch((e) => setError(e));
   useEffect(() => { load(); }, []);
 
   if (error && !items) return <Notice text={friendly(error, 'Only creators can see this. Create a membership to get a dashboard.')} />;
   if (!items) return <ActivityIndicator color={d.plum} style={{ marginVertical: 40 }} />;
-  const mine = items; // the server returns only your own memberships (all of them for platform admins)
+  // the server returns only your own memberships (all of them for platform admins); pinned ones first
+  const rank = (m) => { const i = prefs.pinned.indexOf(m.id); return i < 0 ? Infinity : i; };
+  const mine = items.map((m, i) => ({ m, i })).sort((a, b) => (rank(a.m) - rank(b.m)) || (a.i - b.i)).map((x) => x.m);
+  const menuPinned = !!(menu && prefs.pinned.includes(menu.id));
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
       <Eyebrow>Manage</Eyebrow>
       <Text style={s.h1}>Your memberships</Text>
@@ -445,19 +462,23 @@ function ManageTab() {
         <Tap onPress={() => nav.push('CreatorPlan')} accessibilityRole="button" style={s.planLink}><Text style={s.planLinkText}>My creator plan</Text></Tap>
         <Tap onPress={() => nav.push('CreatorWithdraw')} accessibilityRole="button" style={s.planLink}><Text style={s.planLinkText}>Withdraw earnings</Text></Tap>
       </View>
-      {!mine.length ? <Notice text="You haven’t created a membership yet. Use Create to start one." /> : null}
+      {!mine.length ? <Notice text="You haven’t created a membership yet. Use Create to start one." /> : <Text style={s.hint}>Tip: press and hold a membership (or tap ⋯) to pin, archive or delete it.</Text>}
       {mine.map((m) => {
         const open = openId === m.id;
         const fee = m.creationFee || {};
         // CREATOR PLANS: the per-membership fee is dormant by default; show it only when an admin has turned it on
         const feeLine = !fee.required ? null : fee.paid ? `Creation fee paid (${fee.cycle === 'one_time' ? 'once' : fee.cycle})` : `Creation fee due: ${moneyLabel(fee.amountMinor, fee.currency)}`;
         return (
-          <View key={m.id} style={s.card2}>
+          <Pressable key={m.id} onLongPress={() => setMenu(m)} delayLongPress={350} accessibilityHint="Press and hold for options" style={[s.card2, prefs.pinned.includes(m.id) && s.cardPinned]}>
             <View style={s.rowBetween}>
+              {prefs.pinned.includes(m.id) ? <Icon name="star" size={14} color={d.plum} fill="solid" /> : null}
               <Text style={[s.cardTitle, { flex: 1 }]} numberOfLines={1}>{m.title}</Text>
               <View style={[s.pill, { backgroundColor: m.status === 'published' ? d.sage : d.lavender }]}>
                 <Text style={[s.pillText, { color: m.status === 'published' ? d.sageDark : d.plumDark }]}>{m.status}</Text>
               </View>
+              <Tap onPress={() => setMenu(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Options for ${m.title}`} style={s.moreBtn}>
+                <Icon name="more" size={18} color={d.ink} />
+              </Tap>
             </View>
             {feeLine || fee.lapsedAt ? <Text style={s.cardMeta}>{feeLine}{fee.lapsedAt ? ' · lapsed, pay again to publish' : ''}</Text> : null}
             <Text style={s.cardMeta}>{m.subscribers ? `${m.subscribers.active} active · ${m.subscribers.total} total` : ''}</Text>
@@ -478,10 +499,40 @@ function ManageTab() {
               ) : null}
             </View>
             {open ? <CreatorDashboard membershipId={m.id} currency={fee.currency || 'NGN'} /> : null}
-          </View>
+          </Pressable>
         );
       })}
     </ScrollView>
+
+      {menu ? (
+        <Pressable style={s.menuScrim} onPress={closeMenu} accessibilityLabel="Close options">
+          <Pressable style={s.menuSheet} onPress={() => {}}>
+            <Text style={s.menuTitle} numberOfLines={1}>{menu.title}</Text>
+            {confirmDelete ? (
+              <View>
+                <Text style={s.menuNote}>Delete this membership? It disappears from the catalogue and from your list, and new people can no longer join. Payment records are kept. This can’t be undone from the app.</Text>
+                <View style={s.menuRow2}>
+                  <Tap style={[s.menuBtn, { flex: 1 }]} onPress={() => setConfirmDelete(false)}><Text style={s.menuBtnText}>Keep it</Text></Tap>
+                  <Tap style={[s.menuBtn, s.menuDanger, { flex: 1 }]} onPress={() => act(() => api.request('DELETE', `/memberships/manage/${menu.id}`), 'Membership deleted')}>
+                    <Text style={[s.menuBtnText, { color: '#FFFFFF' }]}>{busy ? 'Deleting…' : 'Yes, delete'}</Text>
+                  </Tap>
+                </View>
+              </View>
+            ) : (
+              <View>
+                <MenuItem icon="chevron-right" label={openId === menu.id ? 'Hide dashboard' : 'Open dashboard'} onPress={() => { setOpenId(openId === menu.id ? null : menu.id); closeMenu(); }} />
+                <MenuItem icon="star" label={menuPinned ? 'Unpin' : 'Pin to top'} onPress={() => { togglePin(menu.id); toast.show(menuPinned ? 'Unpinned' : 'Pinned to the top', { icon: 'check' }); closeMenu(); }} />
+                <MenuItem icon="settings" label="Group settings" onPress={() => { const m = menu; closeMenu(); nav.push('MembershipSettings', { id: m.id }); }} />
+                {menu.status === 'published'
+                  ? <MenuItem icon="lock" label="Archive (hide from the catalogue)" onPress={() => act(() => api.request('POST', `/memberships/manage/${menu.id}/archive`), 'Archived. People can no longer find or join it.')} />
+                  : <MenuItem icon="globe" label="Publish" onPress={() => act(() => api.request('POST', `/memberships/manage/${menu.id}/publish`), 'Published')} />}
+                <MenuItem icon="trash" label="Delete membership" danger onPress={() => setConfirmDelete(true)} />
+              </View>
+            )}
+          </Pressable>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -596,6 +647,7 @@ const s = StyleSheet.create({
   chipText: { fontFamily: df.sansSemi, fontSize: 13, color: d.ink },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: d.paper, borderColor: d.line, borderWidth: 1, borderRadius: 16, padding: 14 },
   cardPinned: { borderColor: d.plum },
+  moreBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: d.line },
   hint: { fontFamily: df.sans, fontSize: 12, color: d.muted, marginTop: 6 },
   showHidden: { alignSelf: 'center', marginTop: 16, paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: d.line, justifyContent: 'center' },
   showHiddenText: { fontFamily: df.sansSemi, fontSize: 12.5, color: d.ink },

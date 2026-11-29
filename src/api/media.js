@@ -1,5 +1,6 @@
 // Device media: pick photos / videos (expo-image-picker), shrink photos (expo-image-manipulator),
 // compress videos to 720p MP4 on the phone, and upload everything to Cloudflare R2 through the Worker.
+import { markExternalTrip } from '../ui/externalTrip'; // PLANS ON RETURN
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -22,6 +23,7 @@ async function ensureLibraryPermission() {
 /** Pick up to `max` photos. → [{ uri, width, height, mimeType }] ([] when cancelled) */
 export async function pickPhotos(max = 4) {
   await ensureLibraryPermission();
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsMultipleSelection: max > 1,
@@ -36,6 +38,7 @@ export async function pickPhotos(max = 4) {
 /** Pick one video (any length up to VIDEO_LIMITS.maxSeconds — never trimmed). → { uri, duration (s), mimeType, name, file? } | null */
 export async function pickVideo() {
   await ensureLibraryPermission();
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['videos'],
     allowsMultipleSelection: false,
@@ -306,6 +309,7 @@ export const canPickMedia = true;
 export async function pickAudio() {
   // eslint-disable-next-line global-require
   const DocumentPicker = require('expo-document-picker');
+  markExternalTrip(10 * 60 * 1000); // PLANS ON RETURN: not after the picker
   const res = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true, multiple: false });
   if (res.canceled || !res.assets || !res.assets[0]) return null;
   const a = res.assets[0];

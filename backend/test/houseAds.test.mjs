@@ -67,11 +67,11 @@ test('ad_extras and ad_networks: defaults, validation and fill-in', () => {
   assert.equal(normalizeAdExtras({ plansPage: { enabled: false } }).plansPage.frequency, 'launch');
   // RESUME (client, 28 Nov): the page also shows when someone comes back to the app; admin-editable
   assert.equal(DEFAULT_AD_EXTRAS.plansPage.onResume, true);
-  assert.equal(DEFAULT_AD_EXTRAS.plansPage.resumeAfterSec, 60);
+  assert.equal(DEFAULT_AD_EXTRAS.plansPage.resumeAfterSec, 5);
   assert.equal(checkAdExtras({ plansPage: { onResume: false, resumeAfterSec: 300 } }), true);
   assert.equal(checkAdExtras({ plansPage: { resumeAfterSec: -1 } }), false);
   assert.equal(checkAdExtras({ plansPage: { onResume: 'yes' } }), false);
-  assert.equal(normalizeAdExtras({ plansPage: { enabled: true } }).plansPage.resumeAfterSec, 60);
+  assert.equal(normalizeAdExtras({ plansPage: { enabled: true } }).plansPage.resumeAfterSec, 5);
   assert.equal(normalizeAdExtras({ extraBooks: { minGapSeconds: 'bad' } }).extraBooks.minGapSeconds, 5); // invalid → defaults
   assert.deepEqual(normalizeAdNetworks({}), JSON.parse(JSON.stringify(DEFAULT_AD_NETWORKS)));
   assert.equal(checkAdNetworks({ applovin: { sdkKey: 'abc<script>' } }), false);
