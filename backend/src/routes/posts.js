@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { one, q } from '../lib/db.js';
-import { ApiError, bad, body, decodeCursor, encodeCursor, forbidden, int, isUuid, notFound, str, uuidParam } from '../lib/http.js';
+import { ApiError, bad, body, decodeCursor, encodeCursor, forbidden, int, isUuid, notFound, pageLimit, str, uuidParam } from '../lib/http.js';
 import { POST_SELECT, postShape, userJson } from '../lib/shape.js';
 import { RULES } from '../lib/rules.js';
 import { designFromBody } from '../lib/postDesign.js';
@@ -16,12 +16,11 @@ const origin = (c) => new URL(c.req.url).origin;
 // the ordering is rebuilt from that snapshot on each page, so scrolling never repeats or reshuffles posts.
 // Also used for the Reels list (videosOnly): same signals, video posts only.
 async function forYouPage(c, limit, { videosOnly = false } = {}) {
-  const me = c.get('user');
+  const me = c.get('user'); // requireUser loads the whole users row (interests, country, city, church) once per request
   const cfg = await feedRankingConfig(c.env);
-  const prof = await one(c.env, 'SELECT interests, country, city, church FROM users WHERE id = $1', [me.id]);
   const cur = decodeFeedCursor(c.req.query('cursor'));
   const snap = cur ? cur.s : new Date().toISOString();
-  const pool = await scoredPool(c.env, me.id, prof || {}, snap, cfg, { videosOnly });
+  const pool = await scoredPool(c.env, me.id, me, snap, cfg, { videosOnly });
   const ids = arrangeFeed(pool, { window: cfg.window, perAuthorCap: cfg.per_author_cap, explorePct: cfg.exploration_pct }).map((x) => x.id);
   const start = resumeIndex(ids, cur);
   const pageIds = ids.slice(start, start + limit);
@@ -62,7 +61,7 @@ async function page(c, where, params, limit) {
 r.get('/posts/search', async (c) => {
   const raw = String(c.req.query('q') || '').trim().slice(0, 80);
   if (raw.replace(/^[#@]+/, '').length < 2) return c.json({ items: [], nextCursor: null });
-  const limit = Math.min(Number(c.req.query('limit')) || 20, 40);
+  const limit = pageLimit(c.req.query('limit'), { def: 20, max: 40 });
   const term = raw.replace(/^[#@]+/, '');
   const like = '%' + term.replace(/[\\%_]/g, (ch) => '\\' + ch) + '%';
   const topic = term.toLowerCase().replace(/\s+/g, '-');
@@ -73,29 +72,33 @@ r.get('/posts/search', async (c) => {
 
 r.get('/feed', async (c) => {
   const filter = c.req.query('filter') || 'forYou';
-  const limit = Math.min(Number(c.req.query('limit')) || 20, 50);
-  const where = {
+  const limit = pageLimit(c.req.query('limit'), { def: 20, max: 50 });
+  const FILTERS = {
     forYou: 'p.pinned_at IS NULL', // BROADCASTS: pinned posts are shown on top instead (below)
     following: '(p.author_id = $1 OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = $1))',
     communities: "u.kind IN ('church','community','channel')",
     events: `p.kind IN (${RULES.eventKinds.map((k) => `'${k}'`).join(',')})`,
-  }[filter];
+  };
+  // ROBUSTNESS: an own-property check. filter=constructor or __proto__ used to find Object.prototype and reach the SQL.
+  const where = Object.prototype.hasOwnProperty.call(FILTERS, filter) ? FILTERS[filter] : undefined;
   if (where === undefined) throw bad('Unknown filter');
   // PERSONALISATION: For you is ranked per viewer (lib/feedRanking.js); Following, communities and events stay newest first
-  const res = filter === 'forYou' ? await forYouPage(c, limit) : await page(c, where, [], limit);
-  // BROADCASTS: posts pinned by an admin (official account) sit on top of the first "For you" page
-  if (filter === 'forYou' && !c.req.query('cursor')) {
-    const me = c.get('user');
-    const pinned = await q(c.env, `${POST_SELECT} WHERE p.pinned_at IS NOT NULL AND NOT p.removed AND NOT u.banned
-      AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id = p.id AND h.user_id = $1) ORDER BY p.pinned_at DESC LIMIT 3`, [me.id]);
-    res.items = [...pinned.map((x) => postShape(x, me, c.env, origin(c))), ...res.items];
-  }
+  // BROADCASTS: posts pinned by an admin (official account) sit on top of the first "For you" page. The two reads are
+  // independent, so they run together.
+  const firstForYou = filter === 'forYou' && !c.req.query('cursor');
+  const me = c.get('user');
+  const [res, pinned] = await Promise.all([
+    filter === 'forYou' ? forYouPage(c, limit) : page(c, where, [], limit),
+    firstForYou ? q(c.env, `${POST_SELECT} WHERE p.pinned_at IS NOT NULL AND NOT p.removed AND NOT u.banned
+      AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id = p.id AND h.user_id = $1) ORDER BY p.pinned_at DESC LIMIT 3`, [me.id]) : null,
+  ]);
+  if (pinned) res.items = [...pinned.map((x) => postShape(x, me, c.env, origin(c))), ...res.items];
   return c.json(res);
 });
 
 // PERSONALISATION: Reels are ranked for the viewer (same signals as For you). ?order=newest keeps the old newest-first list.
 r.get('/videos', async (c) => {
-  const limit = Math.min(Number(c.req.query('limit')) || 10, 30);
+  const limit = pageLimit(c.req.query('limit'), { def: 10, max: 30 });
   if (c.req.query('order') === 'newest') return c.json(await page(c, '(p.video_uid IS NOT NULL OR p.video_url IS NOT NULL OR p.embed IS NOT NULL)', [], limit));
   return c.json(await forYouPage(c, limit, { videosOnly: true }));
 });

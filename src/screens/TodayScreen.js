@@ -4,8 +4,8 @@ import { isDarkScheme } from '../design/palette';
 // greeting, verse of the day (Daily Bread), the streak, the four-step daily rhythm, shortcuts, the daily
 // sanctuary grid, Be still (blessing videos), the community card, then the existing live sections.
 // The previous version is kept in TodayScreenClassic.js.
-import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, InteractionManager, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AnimatedModal } from '../components/Motion';
 import { Icon } from '../components/Icons';
 import { useToast } from '../components/Toast';
@@ -44,6 +44,12 @@ export default function TodayScreen() {
   const [reflectOpen, setReflectOpen] = useState(false);
   const [reflection, setReflection] = useState('');
   const [imageOpen, setImageOpen] = useState(false);
+  // PERFORMANCE: the live sections at the bottom mount after the first frame and the tab's own animations, not with it
+  const [belowReady, setBelowReady] = useState(false);
+  useEffect(() => {
+    const h = InteractionManager.runAfterInteractions(() => setBelowReady(true));
+    return () => h.cancel();
+  }, []);
 
   // Verse of the day: the same verse as Daily Bread, text from the Bible data
   const { v } = useTodayVerse();
@@ -268,8 +274,8 @@ export default function TodayScreen() {
         </Tap>
 
         {/* Existing live sections */}
-        <View style={{ marginTop: 22 }}><CareInvite /></View>
-        <View style={{ marginHorizontal: -18 }}><SupportAdsCard /></View>
+        <View style={{ marginTop: 22 }}>{belowReady ? <CareInvite /> : null}</View>
+        <View style={{ marginHorizontal: -18 }}>{belowReady ? <SupportAdsCard /> : null}</View>
         <Tap style={[s.shortcut, { marginTop: 14 }]} onPress={() => nav.push('ScripturePop')}>
           <Grad colors={gradients.orange} style={s.shortcutIcon}><Icon name="bell" size={18} color="#fff" /></Grad>
           <View style={{ flex: 1 }}>
@@ -278,7 +284,7 @@ export default function TodayScreen() {
           </View>
           <Text style={{ fontFamily: df.sansBold, fontSize: 11, color: state.scripturePop?.enabled ? d.plum : d.muted }}>{state.scripturePop?.enabled ? 'On' : 'Set up'}</Text>
         </Tap>
-        <ChannelVideosRow style={{ marginTop: 18, marginHorizontal: -18 }} />
+        {belowReady ? <ChannelVideosRow style={{ marginTop: 18, marginHorizontal: -18 }} /> : null}
       </ScrollView>
 
       <VerseImageSheet visible={imageOpen} onClose={() => setImageOpen(false)} text={text} reference={v.label} translation={tr} />

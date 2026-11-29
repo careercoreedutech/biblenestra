@@ -158,13 +158,45 @@ export function registerConfig(key, dflt, check) {
   CONFIG_DEFAULTS[key] = dflt;
   CONFIG_CHECK[key] = check;
 }
+// PERF: wallet_config is read on most requests. The rows are cached per isolate for a short time (CONFIG_TTL_MS),
+// per database handle (so tests with separate databases never share a cache), and dropped by setConfig at once.
+// Other isolates pick up an admin change within the TTL.
+export const CONFIG_TTL_MS = 45 * 1000;
+const configSlots = new WeakMap();
+let configSlotNeon = null;
+function configSlot(env) {
+  if (env.__db) {
+    let s = configSlots.get(env.__db);
+    if (!s) { s = { rows: null, at: 0, pending: null, gen: 0 }; configSlots.set(env.__db, s); }
+    return s;
+  }
+  if (!configSlotNeon) configSlotNeon = { rows: null, at: 0, pending: null, gen: 0 };
+  return configSlotNeon;
+}
+/** Drops the cached wallet_config rows (after a write made outside setConfig). */
+export function invalidateConfig(env) {
+  const s = configSlot(env);
+  s.rows = null; s.pending = null; s.at = 0; s.gen += 1;
+}
+async function configRows(env) {
+  const s = configSlot(env);
+  if (s.rows && Date.now() - s.at < CONFIG_TTL_MS) return s.rows;
+  if (!s.pending) {
+    const gen = s.gen;
+    s.pending = q(env, 'SELECT key, value FROM wallet_config').then((rows) => {
+      if (gen === s.gen) { s.rows = rows; s.at = Date.now(); }
+      s.pending = null; return rows;
+    }, (e) => { s.pending = null; throw e; });
+  }
+  return s.pending;
+}
 export async function getConfig(env) {
-  const rows = await q(env, 'SELECT key, value FROM wallet_config');
-  const out = { ...CONFIG_DEFAULTS };
+  const rows = await configRows(env);
+  const out = structuredClone(CONFIG_DEFAULTS); // a copy: a caller that changes a value must not change the defaults for everyone
   for (const r of rows) {
     if (!(r.key in CONFIG_DEFAULTS)) continue;
     // jsonb comes back parsed (a text setting such as 'verified' arrives as the plain string) or as JSON text
-    if (typeof r.value !== 'string') out[r.key] = r.value;
+    if (typeof r.value !== 'string') out[r.key] = r.value !== null && typeof r.value === 'object' ? structuredClone(r.value) : r.value; // a copy: callers may not change the cache
     else { try { out[r.key] = JSON.parse(r.value); } catch (e) { out[r.key] = r.value; } }
   }
   return out;
@@ -173,8 +205,10 @@ export async function getConfig(env) {
 export async function setConfig(env, key, value, adminId = null) {
   if (!(key in CONFIG_CHECK)) throw bad(`Unknown setting ${key}`, 'BAD_CONFIG');
   if (!CONFIG_CHECK[key](value)) throw bad(`Invalid value for ${key}`, 'BAD_CONFIG');
+  invalidateConfig(env);
   await q(env, `INSERT INTO wallet_config (key, value, updated_by, updated_at) VALUES ($1, $2::jsonb, $3, now())
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`, [key, JSON.stringify(value), adminId]);
+  invalidateConfig(env);
   return getConfig(env);
 }
 

@@ -689,6 +689,10 @@ export function FundMeReceiptScreen({ params = {} }) {
 }
 
 const s = {
+  // KYC ID type chips (were never styled: plain black text, invisible in the Black theme)
+  typeChip: { paddingHorizontal: 14, height: 38, borderRadius: 19, borderWidth: 1, borderColor: d.line, backgroundColor: d.paper, alignItems: 'center', justifyContent: 'center' },
+  typeChipOn: { borderColor: d.plum, backgroundColor: d.lavender },
+  typeChipText: { fontFamily: df.sansSemi, fontSize: 13, color: d.ink },
   // credits
   creditCard: { padding: 16, borderRadius: 22 },
   creditIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: alpha('#B5523B', 0.14), alignItems: 'center', justifyContent: 'center' },

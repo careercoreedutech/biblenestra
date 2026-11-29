@@ -3683,3 +3683,9 @@ CREATE TABLE IF NOT EXISTS plus_store_events (
 CREATE UNIQUE INDEX IF NOT EXISTS plus_store_events_dedupe ON plus_store_events (provider, event_id) WHERE event_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS plus_store_events_ref ON plus_store_events (store_ref, created_at);
 -- ===== END R5 PLUS =====
+-- ===== R7 PERF =====
+-- PERF (round 7): lookups by user and by author that the feed and the prayer screens run on every load. Idempotent.
+CREATE INDEX IF NOT EXISTS prayer_intercessions_user ON prayer_intercessions (user_id, prayer_id);
+CREATE INDEX IF NOT EXISTS prayer_candles_user ON prayer_candles (user_id, prayer_id);
+CREATE INDEX IF NOT EXISTS prayers_author ON prayers (author_id, created_at DESC);
+-- ===== END R7 PERF =====

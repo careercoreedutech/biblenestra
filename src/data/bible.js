@@ -1,6 +1,5 @@
 import booksMeta from './books_meta.json';
 import chapterPreviews from './chapter_previews.json';
-import kjvBible from './kjv_bible.json';
 import { getCachedChapter } from '../bible/loader';
 
 // Bible content catalog and concordance database extracted from mielke.cc/bible.
@@ -24,7 +23,9 @@ export const CHAPTER_TITLES = {
 };
 
 // KJV ships with the app; other translations are loaded on demand by src/bible/loader.js.
-const BIBLE_TEXT = { KJV: kjvBible };
+// SPEED: the 4 MB King James text is loaded the first time it is needed (a chapter, a search), not at app start.
+// Metro gives one shared copy to this file and to src/bible/loader.js.
+const BIBLE_TEXT = { get KJV() { return require('./kjv_bible.json'); } }; // eslint-disable-line global-require
 
 // Verse of the day
 export const VERSE_OF_DAY = {

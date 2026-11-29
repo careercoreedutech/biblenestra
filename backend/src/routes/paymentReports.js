@@ -21,7 +21,7 @@
 //   POST /admin/api/membership-invites/:id/revoke
 import { Hono } from 'hono';
 import { one } from '../lib/db.js';
-import { ApiError, bad, body, notFound } from '../lib/http.js';
+import { ApiError, bad, body, notFound, pageLimit } from '../lib/http.js';
 import { sha256Hex } from '../lib/staff.js';
 import { requireAdmin, registerAdminScript } from './admin.js';
 import {
@@ -99,7 +99,7 @@ adminPaymentReports.use('/admin/api/membership-invites/*', requireAdmin);
 adminPaymentReports.get('/admin/api/payment-reports', async (c) => {
   const s = String(c.req.query('status') || 'pending');
   const status = s === 'all' ? null : ['pending', 'approved', 'rejected'].includes(s) ? s : 'pending';
-  return c.json({ items: await listPaymentReports(c.env, { status, limit: Number(c.req.query('limit')) || 50 }) });
+  return c.json({ items: await listPaymentReports(c.env, { status, limit: pageLimit(c.req.query('limit'), { def: 50, max: 1000 }) }) });
 });
 
 // The dashboard reads it as JSON (?format=json → data URL): an <img> tag can't send the admin token.

@@ -16,7 +16,7 @@
 // (reason required, logged in admin_actions). Tab: lib/walletAdminPage.js (with section hooks for later stages).
 import { Hono } from 'hono';
 import { q, one } from '../lib/db.js';
-import { bad, body, int, isUuid, notFound, str } from '../lib/http.js';
+import { bad, body, int, isUuid, notFound, pageLimit, str } from '../lib/http.js';
 import { audit, requireAdmin, registerAdminScript } from './admin.js';
 import { playConfigured, PAYMENTS_SOON } from '../lib/play.js';
 import {
@@ -125,7 +125,7 @@ walletApp.post('/wallet/subscriptions/:id/cancel', async (c) => {
 
 walletApp.get('/wallet/:wallet/history', async (c) => {
   const me = c.get('user');
-  const r = await history(c.env, me.id, { wallet: c.req.param('wallet'), cursor: c.req.query('cursor') || null, limit: Number(c.req.query('limit')) || 30 });
+  const r = await history(c.env, me.id, { wallet: c.req.param('wallet'), cursor: c.req.query('cursor') || null, limit: pageLimit(c.req.query('limit'), { def: 30, max: 1000 }) });
   return c.json(r);
 });
 

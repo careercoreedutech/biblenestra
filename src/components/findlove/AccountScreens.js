@@ -106,7 +106,7 @@ export function DatingPlansScreen({ params = {} }) {
       ) : null}
       <FadeInUp style={[s.freeCard, !sub && { borderColor: love.rose, borderWidth: 2 }]}>
         {!sub ? <View style={[s.ribbon, { backgroundColor: love.wine }]}><Text style={[s.ribbonText, { color: '#FFFFFF' }]}>Your plan</Text></View> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: !sub ? 26 : 0 }}>{/* room for the "Your plan" ribbon above the price */}
           <Text style={[s.planName, { color: love.ink }]}>Free</Text>
           <View style={{ flex: 1 }} />
           <Text style={[s.planPrice, { color: love.ink, marginTop: 0, fontSize: 22 }]}>₦0</Text>

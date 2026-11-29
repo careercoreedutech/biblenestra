@@ -19,7 +19,7 @@
 //   · payout KYC (GET /admin/api/fundme/kyc, POST /admin/api/fundme/kyc/:userId/approve|reject|reveal)
 import { Hono } from 'hono';
 import { q, one } from '../lib/db.js';
-import { ApiError, bad, body, forbidden, isUuid, notFound, str } from '../lib/http.js';
+import { ApiError, bad, body, forbidden, isUuid, notFound, pageLimit, str } from '../lib/http.js';
 import { audit, requireAdmin, registerAdminScript } from './admin.js';
 import { getConfig, setConfig, history, rateLimit, ledgerIntegrity, walletNotify } from '../lib/wallet.js';
 import { formatMoney } from '../lib/money.js';
@@ -50,7 +50,7 @@ fundmeMoney.get('/fundme/credits', async (c) => c.json(await creditSummary(c.env
 
 fundmeMoney.get('/fundme/credits/history', async (c) => {
   const me = c.get('user');
-  return c.json(await history(c.env, me.id, { wallet: 'fundme_credits', cursor: c.req.query('cursor') || null, limit: Number(c.req.query('limit')) || 30 }));
+  return c.json(await history(c.env, me.id, { wallet: 'fundme_credits', cursor: c.req.query('cursor') || null, limit: pageLimit(c.req.query('limit'), { def: 30, max: 1000 }) }));
 });
 
 fundmeMoney.get('/fundme/members', async (c) => {

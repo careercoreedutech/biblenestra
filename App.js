@@ -1,9 +1,9 @@
-import React, { Component, useEffect, useRef, useState } from 'react';
+import React, { Component, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, Dimensions, Easing, KeyboardAvoidingView, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { StoreProvider, useStore } from './src/store';
+import { StoreProvider, StoreFreeze, useStore } from './src/store';
 import { NavProvider, useNav, FocusCtx, EXIT_MS } from './src/navigation';
 import TabBar from './src/components/TabBar';
 import { applyDesignFonts } from './src/design/globalFont'; // FIGMA DESIGN: DM Sans for all interface text
@@ -18,82 +18,44 @@ import { usePlansLaunchGate, markPlansShown, usePlansResumeGate } from './src/ad
 import { AdsBridge } from './src/ads/AdsBridge'; // ADS: authenticated transport for ad event logging
 import { AuthGate } from './src/api/auth';
 import { IntroGate } from './src/screens/IntroScreens';
-import { ExtraBooksScreen, ExtraBookScreen } from './src/screens/ExtraBooksScreens'; // BEYOND THE 66
-import { WebsitesScreen, AddWebsiteScreen, WebsiteViewerScreen } from './src/screens/WebsitesScreens'; // MEMBER WEBSITES
-import { WebsiteFeedScreen, WebsiteArticleScreen, WebsiteIntegrationScreen, WebsiteComposerScreen } from './src/screens/WebsiteIntegrationScreens'; // WEBSITE INTEGRATION
 import EngagementPopup from './src/components/EngagementPopup';
 import { ChatLimitHost, useInviteLinks } from './src/components/ChatLimit'; // CHAT LIMITS: upgrade/invite prompt on CHAT_LIMIT_REACHED + invite deep links
-import InviteFriendsScreen from './src/screens/InviteFriendsScreen'; // CHAT LIMITS: Invite friends (invited friends are unlimited)
-import { PlansScreen, PlansGate } from './src/screens/PlansScreen';
-import { ContestsScreen, ContestScreen, ContestEntryScreen, ContestSubmitScreen, CertificateScreen } from './src/screens/ContestsScreens';
-import { ContestOrganizeScreen, ContestEditorScreen, ContestManageScreen, ContestJudgeScreen } from './src/screens/ContestOrganizeScreens';
-import { BattleScreen } from './src/screens/BattleScreens';
-import { ChatsHomeScreen, NewGroupScreen } from './src/screens/ChatsHome';
-import { ChatInfoScreen, JoinGroupScreen } from './src/screens/ChatInfoScreen';
-import { SearchGroupsScreen } from './src/screens/SearchGroupsScreen'; // PACKAGE F: Search groups (Chats) // CHAT 7.4: Group Info / contact info, join by invite link
+import { PlansGate } from './src/screens/PlansScreen';
+import { OnboardingScreen } from './src/screens/MoreScreens'; // first run: the onboarding flow (not lazy: shown before any push)
+
 import { SyncProvider } from './src/api/sync';
-import { SignInPreviewScreen } from './src/screens/SignInScreen';
+
 import { colors, fonts, FONT_ASSETS, readerThemes } from './src/theme';
 import { isDarkScheme } from './src/design/palette'; // APPEARANCE (item 14): status bar follows the chosen theme
 
 import HomeScreen from './src/screens/HomeScreen';
 import TodayScreen from './src/screens/TodayScreen';
-import DiscoverScreen, { CommunitiesScreen, GroupScreen, ChatListScreen, ChatScreen, CalendarScreen, PeopleScreen, PersonScreen, CareScreen, WishesScreen, LiveScreen, FeedScreen } from './src/screens/DiscoverScreen';
+import DiscoverScreen, { ChatListScreen, FeedScreen } from './src/screens/DiscoverScreen';
 import BibleHomeScreen from './src/screens/BibleHomeScreen'; // FIGMA DESIGN: the Bible tab's home; the reader opens on top
-import BibleScreen, { StudyScreen, FactbookScreen, SearchScreen, LibraryScreen } from './src/screens/BibleScreen';
-import GodModeScreen, { ReadingScreen, BibleChatScreen, CompanionScreen } from './src/screens/GodModeScreen';
-import PrayerScreen, { PrayerDetailScreen, NewPrayerScreen } from './src/screens/PrayerScreen';
-import { LearnScreen, PlanScreen, LessonScreen, SermonStudioScreen, TranscriptScreen, CreateScreen, ProfileScreen, OnboardingScreen } from './src/screens/MoreScreens';
+
+import GodModeScreen from './src/screens/GodModeScreen';
+
 import SocialsScreen from './src/screens/SocialsScreen';
-import ConcordanceScreen from './src/screens/ConcordanceScreen';
-import ScripturePopScreen from './src/screens/ScripturePopScreen';
+
 import { useScripturePop } from './src/notifications/scripturePop';
 import JourneyRoot from './src/journey/JourneyRoot'; // MY SCRIPTURE JOURNEY: reminders plan, queue flush, celebrations (mounted once below)
-import JourneyHomeScreen, { JourneySetupScreen } from './src/screens/JourneyScreens'; // MY SCRIPTURE JOURNEY
-import { JourneyGroupsScreen, JourneyGroupScreen } from './src/screens/JourneyGroupScreens'; // MY SCRIPTURE JOURNEY: community goals
 import { useSocialsDark, useSocialsImmersive } from './src/ui/chrome';
 import { useBibleImmersive } from './src/ui/chrome'; // BIBLE FULL SCREEN: reader hides the tab bar
 import { chromeShown, resetChrome, setBottomInset } from './src/ui/chrome'; // AUTO-HIDING NAVIGATION (X-style)
-import ExegesisScreen from './src/screens/ExegesisScreen'; // EXEGESIS: one-tap structured exegesis
-import JobsScreen from './src/screens/JobsScreen';
-import { PriestsScreen, PriestProfileScreen, PriestApplyScreen, CareInboxScreen } from './src/screens/CareNetworkScreens'; // CARE NETWORK: Talk to a Priest / Talk to an Apostle
-import UserProfileScreen from './src/screens/UserProfileScreen'; // SOCIAL (round 3)
-import EditProfileScreen from './src/screens/EditProfileScreen'; // SOCIAL (round 3)
-import ActivityScreen from './src/screens/ActivityScreen'; // SOCIAL (round 3)
-import { RecordingDetailScreen } from './src/screens/RecordScreens'; // DISCOVER TOOLS (round 3)
-import RemindersScreen from './src/screens/RemindersScreen'; // DISCOVER TOOLS (round 3)
-import { WatchScreen, YouTubeChannelScreen } from './src/screens/WatchScreens'; // DISCOVER TOOLS (round 3)
-import YouTubeWatchScreen from './src/screens/YouTubeWatchScreen'; // YOUTUBE LIVE: big player + Bible Nestra comments
-import { DailyVerseScreen, BlessingVideosScreen, ChannelVideosScreen } from './src/screens/DailyScreens'; // TODAY'S JOURNEY: Daily Bread, blessing videos, Watch: From Our Channels
-import { LessonPreviewScreen, DevotionalPreviewScreen } from './src/screens/LearnContentScreens'; // LEARN CMS: lesson / devotional preview → blog
+
 import { SplashView } from './src/components/BrandLogo'; // ONBOARDING: logo-only splash while the app really starts
 import { EmbedViewerScreen } from './src/components/EmbedViewer'; // YOUTUBE LIVE: full-screen embeds for video links
 import { useLivePushOpen } from './src/notifications/livePush'; // YOUTUBE LIVE
 import { useBroadcastPushOpen } from './src/notifications/broadcastPush'; // BROADCASTS
 import { useReminders } from './src/notifications/reminders'; // DISCOVER TOOLS (round 3)
-import { FundMeHomeScreen, FundraiserScreen, FundraiserEditScreen, FundraiserDonationsScreen } from './src/screens/FundMeScreens'; // FUND ME (round 3)
-import { FundMeCreditsScreen, FundMeGiftCreditsScreen, FundMeMoneyScreen, FundMePayoutAccountScreen, FundMeMyDonationsScreen, FundMeReceiptScreen, PayoutKycScreen } from './src/screens/FundMeMoneyScreens'; // FUND ME MONEY: credits, gifting credits, payouts, receipts
-import { OpportunitiesScreen, OpportunityDetailScreen } from './src/screens/OpportunitiesScreen'; // OPPORTUNITIES (+ PACKAGE E full-screen job detail)
-import { MediaLibraryScreen, MediaListScreen, MediaUploadScreen, BookReaderScreen } from './src/screens/MediaLibraryScreens'; // MEDIA LIBRARY: audio + Christian books
-import { BooksScreen, BookDetailScreen, BookReadScreen, AudioBookScreen } from './src/screens/BooksScreens'; // PACKAGE G: Books library + audio books
 import { AudioPlayerProvider } from './src/audio/Player'; // MEDIA LIBRARY: global audio player (continuous playback)
 import { LibraryMiniBar } from './src/components/MiniPlayer'; // MEDIA LIBRARY
-import NotificationSettingsScreen from './src/screens/NotificationSettingsScreen'; // NOTIFICATIONS: Settings › Notifications › Daily moments
-import { MembershipsScreen, MembershipScreen, MembershipReviewsScreen, MembershipHomeScreen, MyChannelsScreen, MembershipLibraryScreen } from './src/screens/MembershipScreens'; // MEMBERSHIPS & PAID CHANNELS (brief 8)
-import { MembershipHubScreen } from './src/screens/MembershipHubScreens';
-import { CreatorPlanScreen, CreatorWithdrawScreen } from './src/screens/CreatorPlanScreens'; // CREATOR PLANS: My creator plan + withdrawals // MEMBERSHIP HUB (Development Update v1, item 4): full-screen Memberships
-import { MembershipMediaScreen, MembershipMembersScreen, MembershipAdminsScreen, MembershipSettingsScreen, MembershipWelcomeGate } from './src/screens/MembershipGroupScreens'; // MEMBERSHIP GROUPS: MASTER CLASS + EXECUTIVE CLASS
-import { WalletScreen } from './src/screens/WalletScreen'; // WALLET CORE: separate wallets, Buy sheets, history, Dating Plus / VIP
-import { DatingProfileEditScreen, DatingProfileViewScreen, DatingChatScreen, DatingPlansScreen, DatingBoostScreen, DatingSettingsScreen, DatingVerifyScreen, FindLoveHubScreen } from './src/screens/FindLoveScreens'; // FIND LOVE: profile, chat, plans, boost, safety, verification
-import { GiftStoreScreen, GiftHistoryScreen, GiftEarningsScreen } from './src/screens/GiftScreens'; // VIRTUAL GIFTS & STARS: store, history, earnings
-import { PortfolioHomeScreen, PortfolioApplyScreen, PortfolioToolsScreen, PortfolioSettingsScreen } from './src/screens/PortfolioScreens'; // PORTFOLIO & PARTNER MANAGERS: dashboards, Apply, tools, settings
-import { UserSearchScreen } from './src/screens/UserSearchScreen'; // USER SEARCH: find members by username
-import WatchEarnScreen from './src/screens/WatchEarnScreen'; // WATCH & EARN: full-screen rewarded-ad page (Kingdom Coins)
-import { TrainingLibraryScreen, TrainingVideoScreen } from './src/screens/TrainingScreens'; // TRAINING VIDEOS: Watch & Learn library + video page
+
+import { MembershipWelcomeGate } from './src/screens/MembershipGroupScreens'; // MEMBERSHIP GROUPS: MASTER CLASS + EXECUTIVE CLASS
 import { useDailyMoments } from './src/notifications/daily'; // NOTIFICATIONS: daily moments (local, user's time zone)
 import { useDeepLinks } from './src/notifications/deepLinks'; // NOTIFICATIONS + WIDGETS: biblenestra:// deep links
 import { useGroupInviteLinks } from './src/notifications/deepLinks'; // CHAT GAPS: biblenestra://join/<code> → Join with a link
-import { PaymentReportScreen, MembershipInviteScreen, useMembershipInviteLinks } from './src/screens/PaymentReportScreens'; // PAYMENT VERIFICATION: Report a payment, membership invitation links
+import { useMembershipInviteLinks } from './src/screens/PaymentReportScreens'; // PAYMENT VERIFICATION: Report a payment, membership invitation links
 import { useChatPush } from './src/notifications/push'; // CHAT PUSH: tap opens the chat, Reply / Mark as read actions, per-chat tray tidy
 import { useApi } from './src/api/auth'; // CHAT PUSH: authed request for notification actions
 import { useHomeWidgets } from './src/widgets'; // WIDGETS: Android home-screen widgets (registers the widget task on import; no-op on web/iOS)
@@ -128,54 +90,157 @@ class ErrorBoundary extends Component {
   }
 }
 
-const ROUTES = {
-  ExtraBooks: ExtraBooksScreen, ExtraBook: ExtraBookScreen, // BEYOND THE 66: deuterocanonical & extra-biblical books
-  Websites: WebsitesScreen, AddWebsite: AddWebsiteScreen, WebsiteViewer: WebsiteViewerScreen, // MEMBER WEBSITES (open inside the app)
-  WebsiteFeed: WebsiteFeedScreen, WebsiteArticle: WebsiteArticleScreen, WebsiteIntegration: WebsiteIntegrationScreen, WebsiteComposer: WebsiteComposerScreen, // WEBSITE INTEGRATION
-  Bible: BibleScreen, Study: StudyScreen, Factbook: FactbookScreen, Search: SearchScreen, Library: LibraryScreen,
-  Reading: ReadingScreen, BibleChat: BibleChatScreen, Companion: CompanionScreen,
-  Exegesis: ExegesisScreen, // EXEGESIS
-  Prayer: PrayerDetailScreen, NewPrayer: NewPrayerScreen, PrayerTab: PrayerScreen, PrayerWall: PrayerScreen,
-  Communities: CommunitiesScreen, Group: GroupScreen, ChatList: ChatsHomeScreen, NewGroup: NewGroupScreen, Chat: ChatScreen, Calendar: CalendarScreen,
-  ChatInfo: ChatInfoScreen, JoinGroup: JoinGroupScreen, SearchGroups: SearchGroupsScreen, // CHAT 7.4 · PACKAGE F
-  Priests: PriestsScreen, PriestProfile: PriestProfileScreen, PriestApply: PriestApplyScreen, CareInbox: CareInboxScreen, // CARE NETWORK
-  People: PeopleScreen, Person: PersonScreen, Care: CareScreen, Wishes: WishesScreen, Live: LiveScreen, Feed: SocialsScreen, // Feed is merged into Socials
-  Learn: LearnScreen, Plan: PlanScreen, Lesson: LessonScreen, SermonStudio: SermonStudioScreen, Transcript: TranscriptScreen,
-  Create: CreateScreen, Profile: ProfileScreen, Onboarding: OnboardingScreen, Plans: PlansScreen, Contests: ContestsScreen, Contest: ContestScreen, ContestEntry: ContestEntryScreen, ContestSubmit: ContestSubmitScreen, Certificate: CertificateScreen,
-  ContestOrganize: ContestOrganizeScreen, ContestEditor: ContestEditorScreen, ContestManage: ContestManageScreen, ContestJudge: ContestJudgeScreen, Battle: BattleScreen,
-  Today: TodayScreen, Socials: SocialsScreen, Concordance: ConcordanceScreen, ScripturePop: ScripturePopScreen, Jobs: JobsScreen, Chats: ChatsHomeScreen,
-  UserProfile: UserProfileScreen, EditProfile: EditProfileScreen, Activity: ActivityScreen, // SOCIAL (round 3)
-  RecordingDetail: RecordingDetailScreen, Reminders: RemindersScreen, Watch: WatchScreen, YouTubeChannel: YouTubeChannelScreen, // DISCOVER TOOLS (round 3)
-  FundMe: FundMeHomeScreen, Fundraiser: FundraiserScreen, FundraiserEdit: FundraiserEditScreen, FundraiserDonations: FundraiserDonationsScreen, // FUND ME (round 3)
-  Opportunities: OpportunitiesScreen, // OPPORTUNITIES (external listings)
-  OpportunityDetail: OpportunityDetailScreen, // PACKAGE E: full-screen job detail (opened from the list after an ad)
-  MediaLibrary: MediaLibraryScreen, MediaList: MediaListScreen, MediaUpload: MediaUploadScreen, BookReader: BookReaderScreen, // MEDIA LIBRARY
-  Books: BooksScreen, BookDetail: BookDetailScreen, BookRead: BookReadScreen, AudioBook: AudioBookScreen, // PACKAGE G: Books
-  YouTubeWatch: YouTubeWatchScreen, EmbedViewer: EmbedViewerScreen, // YOUTUBE LIVE
-  DailyVerse: DailyVerseScreen, BlessingVideos: BlessingVideosScreen, ChannelVideos: ChannelVideosScreen, // TODAY'S JOURNEY
-  NotificationSettings: NotificationSettingsScreen, // NOTIFICATIONS
-  LessonPreview: LessonPreviewScreen, DevotionalPreview: DevotionalPreviewScreen, // LEARN CMS
+// PERFORMANCE: pushed screens are required on first use (then cached), not at boot, so the app starts with
+// only the four tabs and the shell in memory. Each loader returns the same component every time.
+const ROUTE_LOADERS = {
+  ExtraBooks: () => require('./src/screens/ExtraBooksScreens').ExtraBooksScreen,
+  ExtraBook: () => require('./src/screens/ExtraBooksScreens').ExtraBookScreen,
+  Websites: () => require('./src/screens/WebsitesScreens').WebsitesScreen,
+  AddWebsite: () => require('./src/screens/WebsitesScreens').AddWebsiteScreen,
+  WebsiteViewer: () => require('./src/screens/WebsitesScreens').WebsiteViewerScreen,
+  WebsiteFeed: () => require('./src/screens/WebsiteIntegrationScreens').WebsiteFeedScreen,
+  WebsiteArticle: () => require('./src/screens/WebsiteIntegrationScreens').WebsiteArticleScreen,
+  WebsiteIntegration: () => require('./src/screens/WebsiteIntegrationScreens').WebsiteIntegrationScreen,
+  WebsiteComposer: () => require('./src/screens/WebsiteIntegrationScreens').WebsiteComposerScreen,
+  Bible: () => require('./src/screens/BibleScreen').default,
+  Study: () => require('./src/screens/BibleScreen').StudyScreen,
+  Factbook: () => require('./src/screens/BibleScreen').FactbookScreen,
+  Search: () => require('./src/screens/BibleScreen').SearchScreen,
+  Library: () => require('./src/screens/BibleScreen').LibraryScreen,
+  Reading: () => require('./src/screens/GodModeScreen').ReadingScreen,
+  BibleChat: () => require('./src/screens/GodModeScreen').BibleChatScreen,
+  Companion: () => require('./src/screens/GodModeScreen').CompanionScreen,
+  Exegesis: () => require('./src/screens/ExegesisScreen').default,
+  Prayer: () => require('./src/screens/PrayerScreen').PrayerDetailScreen,
+  NewPrayer: () => require('./src/screens/PrayerScreen').NewPrayerScreen,
+  PrayerTab: () => require('./src/screens/PrayerScreen').default,
+  PrayerWall: () => require('./src/screens/PrayerScreen').default,
+  Communities: () => require('./src/screens/DiscoverScreen').CommunitiesScreen,
+  Group: () => require('./src/screens/DiscoverScreen').GroupScreen,
+  ChatList: () => require('./src/screens/ChatsHome').ChatsHomeScreen,
+  NewGroup: () => require('./src/screens/ChatsHome').NewGroupScreen,
+  Chat: () => require('./src/screens/DiscoverScreen').ChatScreen,
+  Calendar: () => require('./src/screens/DiscoverScreen').CalendarScreen,
+  ChatInfo: () => require('./src/screens/ChatInfoScreen').ChatInfoScreen,
+  JoinGroup: () => require('./src/screens/ChatInfoScreen').JoinGroupScreen,
+  SearchGroups: () => require('./src/screens/SearchGroupsScreen').SearchGroupsScreen,
+  Priests: () => require('./src/screens/CareNetworkScreens').PriestsScreen,
+  PriestProfile: () => require('./src/screens/CareNetworkScreens').PriestProfileScreen,
+  PriestApply: () => require('./src/screens/CareNetworkScreens').PriestApplyScreen,
+  CareInbox: () => require('./src/screens/CareNetworkScreens').CareInboxScreen,
+  People: () => require('./src/screens/DiscoverScreen').PeopleScreen,
+  Person: () => require('./src/screens/DiscoverScreen').PersonScreen,
+  Care: () => require('./src/screens/DiscoverScreen').CareScreen,
+  Wishes: () => require('./src/screens/DiscoverScreen').WishesScreen,
+  Live: () => require('./src/screens/DiscoverScreen').LiveScreen,
+  Learn: () => require('./src/screens/MoreScreens').LearnScreen,
+  Plan: () => require('./src/screens/MoreScreens').PlanScreen,
+  Lesson: () => require('./src/screens/MoreScreens').LessonScreen,
+  SermonStudio: () => require('./src/screens/MoreScreens').SermonStudioScreen,
+  Transcript: () => require('./src/screens/MoreScreens').TranscriptScreen,
+  Create: () => require('./src/screens/MoreScreens').CreateScreen,
+  Profile: () => require('./src/screens/MoreScreens').ProfileScreen,
+  Onboarding: () => require('./src/screens/MoreScreens').OnboardingScreen,
+  Plans: () => require('./src/screens/PlansScreen').PlansScreen,
+  Contests: () => require('./src/screens/ContestsScreens').ContestsScreen,
+  Contest: () => require('./src/screens/ContestsScreens').ContestScreen,
+  ContestEntry: () => require('./src/screens/ContestsScreens').ContestEntryScreen,
+  ContestSubmit: () => require('./src/screens/ContestsScreens').ContestSubmitScreen,
+  Certificate: () => require('./src/screens/ContestsScreens').CertificateScreen,
+  ContestOrganize: () => require('./src/screens/ContestOrganizeScreens').ContestOrganizeScreen,
+  ContestEditor: () => require('./src/screens/ContestOrganizeScreens').ContestEditorScreen,
+  ContestManage: () => require('./src/screens/ContestOrganizeScreens').ContestManageScreen,
+  ContestJudge: () => require('./src/screens/ContestOrganizeScreens').ContestJudgeScreen,
+  Battle: () => require('./src/screens/BattleScreens').BattleScreen,
+  Concordance: () => require('./src/screens/ConcordanceScreen').default,
+  ScripturePop: () => require('./src/screens/ScripturePopScreen').default,
+  Jobs: () => require('./src/screens/JobsScreen').default,
+  Chats: () => require('./src/screens/ChatsHome').ChatsHomeScreen,
+  UserProfile: () => require('./src/screens/UserProfileScreen').default,
+  EditProfile: () => require('./src/screens/EditProfileScreen').default,
+  Activity: () => require('./src/screens/ActivityScreen').default,
+  RecordingDetail: () => require('./src/screens/RecordScreens').RecordingDetailScreen,
+  Reminders: () => require('./src/screens/RemindersScreen').default,
+  Watch: () => require('./src/screens/WatchScreens').WatchScreen,
+  YouTubeChannel: () => require('./src/screens/WatchScreens').YouTubeChannelScreen,
+  FundMe: () => require('./src/screens/FundMeScreens').FundMeHomeScreen,
+  Fundraiser: () => require('./src/screens/FundMeScreens').FundraiserScreen,
+  FundraiserEdit: () => require('./src/screens/FundMeScreens').FundraiserEditScreen,
+  FundraiserDonations: () => require('./src/screens/FundMeScreens').FundraiserDonationsScreen,
+  Opportunities: () => require('./src/screens/OpportunitiesScreen').OpportunitiesScreen,
+  OpportunityDetail: () => require('./src/screens/OpportunitiesScreen').OpportunityDetailScreen,
+  MediaLibrary: () => require('./src/screens/MediaLibraryScreens').MediaLibraryScreen,
+  MediaList: () => require('./src/screens/MediaLibraryScreens').MediaListScreen,
+  MediaUpload: () => require('./src/screens/MediaLibraryScreens').MediaUploadScreen,
+  BookReader: () => require('./src/screens/MediaLibraryScreens').BookReaderScreen,
+  Books: () => require('./src/screens/BooksScreens').BooksScreen,
+  BookDetail: () => require('./src/screens/BooksScreens').BookDetailScreen,
+  BookRead: () => require('./src/screens/BooksScreens').BookReadScreen,
+  AudioBook: () => require('./src/screens/BooksScreens').AudioBookScreen,
+  YouTubeWatch: () => require('./src/screens/YouTubeWatchScreen').default,
+  DailyVerse: () => require('./src/screens/DailyScreens').DailyVerseScreen,
+  BlessingVideos: () => require('./src/screens/DailyScreens').BlessingVideosScreen,
+  ChannelVideos: () => require('./src/screens/DailyScreens').ChannelVideosScreen,
+  NotificationSettings: () => require('./src/screens/NotificationSettingsScreen').default,
+  LessonPreview: () => require('./src/screens/LearnContentScreens').LessonPreviewScreen,
+  DevotionalPreview: () => require('./src/screens/LearnContentScreens').DevotionalPreviewScreen,
+  Memberships: () => require('./src/screens/MembershipScreens').MembershipsScreen,
+  Membership: () => require('./src/screens/MembershipScreens').MembershipScreen,
+  MembershipReviews: () => require('./src/screens/MembershipScreens').MembershipReviewsScreen,
+  MembershipHome: () => require('./src/screens/MembershipScreens').MembershipHomeScreen,
+  MyChannels: () => require('./src/screens/MembershipScreens').MyChannelsScreen,
+  MembershipLibrary: () => require('./src/screens/MembershipScreens').MembershipLibraryScreen,
+  MembershipMedia: () => require('./src/screens/MembershipGroupScreens').MembershipMediaScreen,
+  MembershipMembers: () => require('./src/screens/MembershipGroupScreens').MembershipMembersScreen,
+  MembershipAdmins: () => require('./src/screens/MembershipGroupScreens').MembershipAdminsScreen,
+  MembershipSettings: () => require('./src/screens/MembershipGroupScreens').MembershipSettingsScreen,
+  FundMeCredits: () => require('./src/screens/FundMeMoneyScreens').FundMeCreditsScreen,
+  FundMeGiftCredits: () => require('./src/screens/FundMeMoneyScreens').FundMeGiftCreditsScreen,
+  FundMeMoney: () => require('./src/screens/FundMeMoneyScreens').FundMeMoneyScreen,
+  FundMePayoutAccount: () => require('./src/screens/FundMeMoneyScreens').FundMePayoutAccountScreen,
+  FundMeMyDonations: () => require('./src/screens/FundMeMoneyScreens').FundMeMyDonationsScreen,
+  FundMeReceipt: () => require('./src/screens/FundMeMoneyScreens').FundMeReceiptScreen,
+  PayoutKyc: () => require('./src/screens/FundMeMoneyScreens').PayoutKycScreen,
+  GiftStore: () => require('./src/screens/GiftScreens').GiftStoreScreen,
+  GiftHistory: () => require('./src/screens/GiftScreens').GiftHistoryScreen,
+  GiftEarnings: () => require('./src/screens/GiftScreens').GiftEarningsScreen,
+  PortfolioHome: () => require('./src/screens/PortfolioScreens').PortfolioHomeScreen,
+  PortfolioApply: () => require('./src/screens/PortfolioScreens').PortfolioApplyScreen,
+  PortfolioTools: () => require('./src/screens/PortfolioScreens').PortfolioToolsScreen,
+  PortfolioSettings: () => require('./src/screens/PortfolioScreens').PortfolioSettingsScreen,
+  UserSearch: () => require('./src/screens/UserSearchScreen').UserSearchScreen,
+  DatingProfileEdit: () => require('./src/screens/FindLoveScreens').DatingProfileEditScreen,
+  DatingProfileView: () => require('./src/screens/FindLoveScreens').DatingProfileViewScreen,
+  DatingChat: () => require('./src/screens/FindLoveScreens').DatingChatScreen,
+  DatingPlans: () => require('./src/screens/FindLoveScreens').DatingPlansScreen,
+  DatingBoost: () => require('./src/screens/FindLoveScreens').DatingBoostScreen,
+  DatingSettings: () => require('./src/screens/FindLoveScreens').DatingSettingsScreen,
+  DatingVerify: () => require('./src/screens/FindLoveScreens').DatingVerifyScreen,
+  PaymentReport: () => require('./src/screens/PaymentReportScreens').PaymentReportScreen,
+  MembershipInvite: () => require('./src/screens/PaymentReportScreens').MembershipInviteScreen,
+  Journey: () => require('./src/screens/JourneyScreens').default,
+  JourneySetup: () => require('./src/screens/JourneyScreens').JourneySetupScreen,
+  JourneyGroups: () => require('./src/screens/JourneyGroupScreens').JourneyGroupsScreen,
+  JourneyGroup: () => require('./src/screens/JourneyGroupScreens').JourneyGroupScreen,
+  InviteFriends: () => require('./src/screens/InviteFriendsScreen').default,
+  Wallet: () => require('./src/screens/WalletScreen').WalletScreen,
+  FindLoveHub: () => require('./src/screens/FindLoveScreens').FindLoveHubScreen,
+  CreatorPlan: () => require('./src/screens/CreatorPlanScreens').CreatorPlanScreen,
+  CreatorWithdraw: () => require('./src/screens/CreatorPlanScreens').CreatorWithdrawScreen,
+  MembershipHub: () => require('./src/screens/MembershipHubScreens').MembershipHubScreen,
+  WatchEarn: () => require('./src/screens/WatchEarnScreen').default,
+  Training: () => require('./src/screens/TrainingScreens').TrainingLibraryScreen,
+  TrainingVideo: () => require('./src/screens/TrainingScreens').TrainingVideoScreen,
+  Feed: () => SocialsScreen,
+  Today: () => TodayScreen,
+  Socials: () => SocialsScreen,
 };
-// Dev-only: preview the online sign-in design without a Clerk key (/?route=SignInPreview)
-if (__DEV__) ROUTES.SignInPreview = SignInPreviewScreen;
-ROUTES.InviteFriends = InviteFriendsScreen; // CHAT LIMITS
-Object.assign(ROUTES, { Memberships: MembershipsScreen, Membership: MembershipScreen, MembershipReviews: MembershipReviewsScreen, MembershipHome: MembershipHomeScreen, MyChannels: MyChannelsScreen }); // MEMBERSHIPS & PAID CHANNELS
-Object.assign(ROUTES, { MembershipLibrary: MembershipLibraryScreen, MembershipMedia: MembershipMediaScreen, MembershipMembers: MembershipMembersScreen, MembershipAdmins: MembershipAdminsScreen, MembershipSettings: MembershipSettingsScreen }); // MEMBERSHIP GROUPS
-ROUTES.Wallet = WalletScreen; // WALLET CORE
-Object.assign(ROUTES, { FundMeCredits: FundMeCreditsScreen, FundMeGiftCredits: FundMeGiftCreditsScreen, FundMeMoney: FundMeMoneyScreen, FundMePayoutAccount: FundMePayoutAccountScreen, FundMeMyDonations: FundMeMyDonationsScreen, FundMeReceipt: FundMeReceiptScreen, PayoutKyc: PayoutKycScreen }); // FUND ME MONEY (+ payout KYC)
-Object.assign(ROUTES, { GiftStore: GiftStoreScreen, GiftHistory: GiftHistoryScreen, GiftEarnings: GiftEarningsScreen }); // VIRTUAL GIFTS & STARS
-Object.assign(ROUTES, { PortfolioHome: PortfolioHomeScreen, PortfolioApply: PortfolioApplyScreen, PortfolioTools: PortfolioToolsScreen, PortfolioSettings: PortfolioSettingsScreen }); // PORTFOLIO & PARTNER MANAGERS
-Object.assign(ROUTES, { UserSearch: UserSearchScreen }); // USER SEARCH: Socials header search icon → username search
-Object.assign(ROUTES, { DatingProfileEdit: DatingProfileEditScreen, DatingProfileView: DatingProfileViewScreen, DatingChat: DatingChatScreen, DatingPlans: DatingPlansScreen, DatingBoost: DatingBoostScreen, DatingSettings: DatingSettingsScreen, DatingVerify: DatingVerifyScreen }); // FIND LOVE
-Object.assign(ROUTES, { PaymentReport: PaymentReportScreen, MembershipInvite: MembershipInviteScreen }); // PAYMENT VERIFICATION
-ROUTES.FindLoveHub = FindLoveHubScreen; // FIND LOVE HUB: full-screen Find Love (Discover / Likes / Matches / Profile); pushed, so the tab bar is hidden
-ROUTES.CreatorPlan = CreatorPlanScreen; // CREATOR PLANS: pushed full-screen from Memberships > Manage
-ROUTES.CreatorWithdraw = CreatorWithdrawScreen; // CREATOR PLANS: creator withdrawals (KYC, fee shown separately)
-ROUTES.MembershipHub = MembershipHubScreen; // MEMBERSHIP HUB: pushed full-screen (Explore / My Memberships / Create / Manage); the tab bar is hidden while it is open
-Object.assign(ROUTES, { Journey: JourneyHomeScreen, JourneySetup: JourneySetupScreen, JourneyGroups: JourneyGroupsScreen, JourneyGroup: JourneyGroupScreen }); // MY SCRIPTURE JOURNEY
-ROUTES.WatchEarn = WatchEarnScreen; // WATCH & EARN
-ROUTES.Training = TrainingLibraryScreen; // TRAINING VIDEOS: Watch & Learn library
-ROUTES.TrainingVideo = TrainingVideoScreen; // TRAINING VIDEOS: one video (params: id)
+if (__DEV__) ROUTE_LOADERS.SignInPreview = () => require('./src/screens/SignInScreen').SignInPreviewScreen; // Dev-only: preview the online sign-in design without a Clerk key (/?route=SignInPreview)
+const routeCache = {};
+function routeComponent(name) {
+  if (!(name in routeCache)) { const load = ROUTE_LOADERS[name]; routeCache[name] = load ? load() : null; }
+  return routeCache[name];
+}
 
 // Gentle enter animation: pushed screens slide in from the right, tab switches cross-fade up.
 function Transition({ kind, children, skip }) {
@@ -214,7 +279,7 @@ function StackLayer({ entering, leaving, covered, initialCovered, children }) {
       pointerEvents={covered || leaving ? 'none' : 'auto'}
       style={[StyleSheet.absoluteFill, { transform: [{ translateX }] }, (entering || leaving) && styles.layerShadow]}
     >
-      <FocusCtx.Provider value={!covered && !leaving}>{children}</FocusCtx.Provider>
+      <StoreFreeze frozen={covered || leaving}><FocusCtx.Provider value={!covered && !leaving}>{children}</FocusCtx.Provider></StoreFreeze>
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', opacity: cover.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }]}
@@ -223,25 +288,21 @@ function StackLayer({ entering, leaving, covered, initialCovered, children }) {
   );
 }
 
+// The four tabs. Memoised: a tab has no props, so a re-render of Root does not re-render it.
 const TABS = {
-  Today: TodayScreen,
-  Bible: BibleHomeScreen,
-  Discover: DiscoverScreen,
-  Socials: SocialsScreen,
+  Today: memo(TodayScreen),
+  Bible: memo(BibleHomeScreen),
+  Discover: memo(DiscoverScreen),
+  Socials: memo(SocialsScreen),
 };
 
-
-
-
-
-
-
-
-
-
-
-
-
+// One pushed screen (or the tab under it). Memoised on its route name and params, so Root re-rendering for an
+// unrelated store change does not re-render the screen (its own store subscription still does, unless frozen).
+const LayerScreen = memo(function LayerScreen({ name, params, tab }) {
+  const Comp = routeComponent(name);
+  const Fallback = TABS[tab];
+  return <View style={{ flex: 1, backgroundColor: colors.screen }}>{Comp ? <Comp params={params} /> : <Fallback />}</View>;
+});
 
 function Root() {
   const { state, ready, dispatch } = useStore();
@@ -250,6 +311,9 @@ function Root() {
   const socialsImmersive = useSocialsImmersive(); // Videos section: hide the tab bar + mini-player
   const bibleImmersive = useBibleImmersive(); // BIBLE FULL SCREEN: tab bar slides away while reading
   const [tab, setTab] = useState('Today');
+  // stable callbacks for the memoised tab bar
+  const openFindLove = useCallback(() => nav.push('FindLoveHub'), [nav.push]);
+  const changeTab = useCallback((t) => { nav.reset(); setTab(t); }, [nav.reset]);
   // AUTO-HIDING NAVIGATION: tab bar height (the dock's travel) and the bottom safe area; bars come back on every tab
   // change and whenever a screen is pushed or popped
   const safeInsets = useSafeAreaInsets();
@@ -334,14 +398,11 @@ function Root() {
         </StackLayer>
       ) : null}
       {nav.rendered.map((e) => {
-        const Comp = ROUTES[e.name];
         const liveIdx = nav.stack.indexOf(e);
         const covered = !e.leaving && liveIdx > -1 && liveIdx < nav.stack.length - 1;
         return (
           <StackLayer key={e.key} entering leaving={!!e.leaving} covered={covered}>
-            <View style={{ flex: 1, backgroundColor: colors.screen }}>
-              {Comp ? <Comp params={e.params} /> : <Tab />}
-            </View>
+            <LayerScreen name={e.name} params={e.params} tab={tab} />
           </StackLayer>
         );
       })}
@@ -381,7 +442,7 @@ function Root() {
             <MiniPlayer bg={pageBg} />
             {tab === 'Bible' ? <LibraryMiniBar bg={pageBg} /> : null}
             <View onLayout={(e) => { const hh = Math.round(e.nativeEvent.layout.height); if (hh && hh !== tabBarH) setTabBarH(hh); }}>
-              <TabBar active={tab} variant={variant} hidden={tab === 'Bible' && bibleImmersive} onCreate={() => nav.push('FindLoveHub')} onChange={(t) => { nav.reset(); setTab(t); }} />
+              <TabBar active={tab} variant={variant} hidden={tab === 'Bible' && bibleImmersive} onCreate={openFindLove} onChange={changeTab} />
             </View>
           </Animated.View>
         ) : (

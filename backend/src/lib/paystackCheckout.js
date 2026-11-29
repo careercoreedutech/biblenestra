@@ -531,7 +531,7 @@ export async function runPaystackReminders(env, { now = new Date() } = {}) {
   const nowIso = now.toISOString();
   let sent = 0;
   const each = async (rows, endCol, titleOf) => {
-    for (const s of rows) {
+    for (const s of rows.slice(0, 200)) { // PERF: at most 200 reminders per run
       const ok = await one(env, `UPDATE ${s.__t} SET reminded_for = ${endCol} WHERE id = $1 AND reminded_for IS DISTINCT FROM ${endCol} RETURNING id`, [s.id]);
       if (!ok) continue;
       await notify(env, s.user_id, 'payment', 'Your plan ends soon', `${titleOf(s)} ends on ${dateText(s[endCol])}. Open the app to renew and keep access.`, { subscriptionId: s.id });

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/index.js';
 import { makeDb, makeBucket } from '../dev/local-env.mjs';
 import { q } from '../src/lib/db.js';
+import { invalidateConfig } from '../src/lib/wallet.js'; // the test writes wallet_config directly, so the config cache is dropped
 import { effectiveRates, checkFxOverrides, fxOverridesFromBody, fxPayload, DISPLAY_CURRENCIES } from '../src/lib/portfolioFx.js';
 import { FX_SEED } from '../src/lib/fundmeMoney.js';
 import { convertMinor, moneyLine, totalLine, formatAmount, rateNote, rateFor } from '../../src/portfolio/currencyMath.js';
@@ -108,6 +109,7 @@ test('fxPayload reads the live table and its date from the server, not from the 
   await q(env, `INSERT INTO fx_rate_status (id, source, rates_updated_at, updated_at) VALUES ('fundme', 'exchangerate-api', now(), now())
     ON CONFLICT (id) DO UPDATE SET source = 'exchangerate-api', rates_updated_at = now(), updated_at = now()`);
   await q(env, `DELETE FROM wallet_config WHERE key = 'fx_rates'`);
+  invalidateConfig(env);
   const p = await fxPayload(env);
   assert.equal(p.rates.USD.source, 'live');
   assert.ok(p.asOf, 'the rate date is given');

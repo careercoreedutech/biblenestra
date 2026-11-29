@@ -45,7 +45,7 @@ function Tab({ name, isActive, onPress }) {
 }
 
 // `hidden` (Bible full-screen reading): the bar slides down and its space collapses so the page fills the screen.
-export default function TabBar({ active, onChange, onCreate, hidden }) {
+function TabBar({ active, onChange, onCreate, hidden }) {
   const shown = React.useRef(new Animated.Value(hidden ? 0 : 1)).current;
   const [h, setH] = React.useState(0);
   React.useEffect(() => {
@@ -85,6 +85,9 @@ export default function TabBar({ active, onChange, onCreate, hidden }) {
     </Animated.View>
   );
 }
+
+// Memoised: App.js re-renders on every store change, the bar only when its own props change.
+export default React.memo(TabBar);
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: Platform.OS === 'ios' ? 2 : 12 },

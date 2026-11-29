@@ -3189,7 +3189,7 @@ const ed = StyleSheet.create({
   createTile: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   createTitle: { fontFamily: DF.display, fontSize: 13, color: D.ink },
   createDesc: { fontFamily: DF.sans, fontSize: 10, lineHeight: 14, color: D.muted, marginTop: 2 },
-  createNum: { fontFamily: DF.displayBold, fontSize: 9, color: (isDarkScheme() ? '#737373' : '#C4B3A5') },
+  createNum: { fontFamily: DF.displayBold, fontSize: 10, color: (isDarkScheme() ? '#8C8C8C' : '#9A8676') }, // readable (was too faint)
 });
 
 const CREATE_GRADS = [['#FF9952', '#E85C12'], ['#E4C77D', '#9D681F'], ['#A8BB83', '#5D713F'], ['#6C4931', '#281A11']];

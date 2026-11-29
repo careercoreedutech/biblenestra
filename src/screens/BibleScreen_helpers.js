@@ -38,7 +38,11 @@ function wordStudyFor(verseText, testament) {
 }
 
 // ---------- Study panel: commentary, cross-refs, word study ----------
-export function StudyScreen({ params }) {
+export function StudyScreen({ params: given }) {
+  // Opened without a passage (a shortcut or deep link): use where the reader last was instead of asking the server
+  // for an undefined chapter
+  const last0 = useStore().state.lastPosition || {};
+  const params = { ...(given || {}), bookId: (given && given.bookId) || last0.bookId || 'JHN', chapter: (given && given.chapter) || last0.chapter || 1 };
   const nav = useNav();
   const { state, dispatch } = useStore();
   const [tab, setTab] = useState(params.tab || 'Commentary');

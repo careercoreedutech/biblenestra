@@ -1,6 +1,6 @@
 // Direct messages & conversations routes
 import { Hono } from 'hono';
-import { ApiError, body, str, uuidParam, bad, notFound, forbidden, encodeCursor, decodeCursor } from '../lib/http.js';
+import { ApiError, body, str, uuidParam, bad, notFound, forbidden, encodeCursor, decodeCursor, pageLimit } from '../lib/http.js';
 import { q, one } from '../lib/db.js';
 import { userJson } from '../lib/shape.js';
 import { notifyUser } from '../hub.js';
@@ -253,7 +253,7 @@ conversations.get('/conversations/:id/messages', async (c) => {
   await markDelivered(c.env, me.id, convId);
   const after = c.req.query('after');
   const cursor = decodeCursor(c.req.query('cursor'));
-  const limit = Math.min(50, Math.max(1, parseInt(c.req.query('limit') || '30', 10)));
+  const limit = pageLimit(c.req.query('limit'), { def: 30, max: 50 });
 
   let rows;
   if (after) {
@@ -311,8 +311,8 @@ conversations.get('/conversations/:id/messages', async (c) => {
   if (ctx.conv.kind === 'dm') {
     const other = await one(c.env, `SELECT u.presence_at, u.last_seen_visibility FROM conversation_members m JOIN users u ON u.id = m.user_id
       WHERE m.conversation_id = $1 AND m.user_id <> $2 LIMIT 1`, [convId, me.id]);
-    const mine = await one(c.env, 'SELECT last_seen_visibility FROM users WHERE id = $1', [me.id]);
-    presence = presenceShape(other, mine && mine.last_seen_visibility);
+    // PERF: the viewer's row came with the request (requireUser), so its visibility needs no extra read
+    presence = presenceShape(other, me.last_seen_visibility);
   }
   return c.json({ items, cursor: nextCursor, hasMore, pins, myRole, receipts, typing, presence, permissions, settings: ctx.settings, ...(mgPerms ? { membershipGroup: mgPerms.group } : {}) });
 });

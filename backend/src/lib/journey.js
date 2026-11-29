@@ -371,8 +371,9 @@ export async function markSeen(env, userId, ids) {
  * Dashboard numbers for one user on one local day (tz / tzOffset / the goal's zone).
  * Totals include re-reads; unique = verses first read in the window; books = unique verses per book and chapter.
  */
-export async function statsFor(env, userId, { tz, tzOffset } = {}, now = Date.now()) {
-  const goalRow = await getGoal(env, userId);
+export async function statsFor(env, userId, { tz, tzOffset, goalRow } = {}, now = Date.now()) {
+  // PERF: one statement for the day / week / month sums and unique counts and the totals (was nine round trips)
+  if (goalRow === undefined) goalRow = await getGoal(env, userId);
   const goal = goalView(goalRow);
   const zone = zoneOf(tz) ? tz : (zoneOf(goal.timezone) ? goal.timezone : null);
   const offset = Number.isInteger(tzOffset) ? tzOffset : undefined;
@@ -382,20 +383,31 @@ export async function statsFor(env, userId, { tz, tzOffset } = {}, now = Date.no
   const me = monthEnd(today);
   const pct = (n, t) => (t > 0 ? Math.min(100, Math.round((n * 100) / t)) : 0);
 
-  const [day, week, month] = await Promise.all([sumBetween(env, userId, today, today), sumBetween(env, userId, ws, addDays(ws, 6)), sumBetween(env, userId, ms, me)]);
-  const uniq = async (from, to) => (await one(env, `SELECT count(*)::int AS n FROM journey_verses WHERE user_id = $1 AND first_day BETWEEN $2::date AND $3::date`, [userId, from, to])).n;
-  const [uDay, uWeek, uMonth] = await Promise.all([uniq(today, today), uniq(ws, addDays(ws, 6)), uniq(ms, me)]);
-
-  const calendar = await q(env, `SELECT local_day::text AS day, sum(verse_count)::int AS verses FROM journey_events
-    WHERE user_id = $1 AND local_day >= $2::date AND local_day <= $3::date GROUP BY local_day ORDER BY local_day`,
-  [userId, addDays(today, -364), today]);
-  const dayRows = await q(env, 'SELECT DISTINCT local_day::text AS d FROM journey_events WHERE user_id = $1 ORDER BY 1 DESC LIMIT 4000', [userId]);
+  const wsEnd = addDays(ws, 6);
+  const [counts, calendar, dayRows, last] = await Promise.all([
+    one(env, `SELECT
+        (SELECT coalesce(sum(verse_count), 0)::int FROM journey_events WHERE user_id = $1 AND local_day BETWEEN $2::date AND $3::date) AS day_v,
+        (SELECT coalesce(sum(verse_count), 0)::int FROM journey_events WHERE user_id = $1 AND local_day BETWEEN $4::date AND $5::date) AS week_v,
+        (SELECT coalesce(sum(verse_count), 0)::int FROM journey_events WHERE user_id = $1 AND local_day BETWEEN $6::date AND $7::date) AS month_v,
+        (SELECT count(*)::int FROM journey_verses WHERE user_id = $1 AND first_day BETWEEN $2::date AND $3::date) AS day_u,
+        (SELECT count(*)::int FROM journey_verses WHERE user_id = $1 AND first_day BETWEEN $4::date AND $5::date) AS week_u,
+        (SELECT count(*)::int FROM journey_verses WHERE user_id = $1 AND first_day BETWEEN $6::date AND $7::date) AS month_u,
+        (SELECT coalesce(sum(verse_count), 0)::int FROM journey_events WHERE user_id = $1) AS total_v,
+        (SELECT count(*)::int FROM journey_events WHERE user_id = $1) AS total_e,
+        (SELECT count(*)::int FROM journey_verses WHERE user_id = $1) AS unique_all`,
+    [userId, today, today, ws, wsEnd, ms, me]),
+    q(env, `SELECT local_day::text AS day, sum(verse_count)::int AS verses FROM journey_events
+      WHERE user_id = $1 AND local_day >= $2::date AND local_day <= $3::date GROUP BY local_day ORDER BY local_day`,
+    [userId, addDays(today, -364), today]),
+    q(env, 'SELECT DISTINCT local_day::text AS d FROM journey_events WHERE user_id = $1 ORDER BY 1 DESC LIMIT 4000', [userId]),
+    one(env, `SELECT book, chapter, verse_start, verse_end, translation, read_at FROM journey_events
+      WHERE user_id = $1 ORDER BY read_at DESC LIMIT 1`, [userId]),
+  ]);
+  const day = counts.day_v; const week = counts.week_v; const month = counts.month_v;
+  const uDay = counts.day_u; const uWeek = counts.week_u; const uMonth = counts.month_u;
   const streak = streaksFrom(dayRows.map((r) => r.d), today);
-
-  const totals = await one(env, `SELECT coalesce(sum(verse_count), 0)::int AS verses, count(*)::int AS events FROM journey_events WHERE user_id = $1`, [userId]);
-  const uniqueAll = await one(env, 'SELECT count(*)::int AS n FROM journey_verses WHERE user_id = $1', [userId]);
-  const last = await one(env, `SELECT book, chapter, verse_start, verse_end, translation, read_at FROM journey_events
-    WHERE user_id = $1 ORDER BY read_at DESC LIMIT 1`, [userId]);
+  const totals = { verses: counts.total_v, events: counts.total_e };
+  const uniqueAll = { n: counts.unique_all };
 
   // books: unique verses per chapter → chapters and books completed
   const per = await q(env, 'SELECT book, chapter, count(*)::int AS n FROM journey_verses WHERE user_id = $1 GROUP BY book, chapter', [userId]);

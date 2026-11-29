@@ -8,12 +8,15 @@
 // `registerEffects` that mirrors each action to the API and reconciles / rolls back.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import * as seed from '../data/seed';
 import { seedRhythm } from '../data/rhythm';
 import { applyMessageOp, fmtClock, getScopeMsgs, mergeServerPage, scopePatch, upsertMessage } from '../chat/messages';
 import { API_CONFIG } from '../api/config';
 
 const ONLINE = API_CONFIG.online;
+// Writes to AsyncStorage wait this long after the last change (one write for a burst of actions).
+const SAVE_DEBOUNCE_MS = 400;
 export const STORE_KEY = ONLINE ? 'biblenestra.state.v2.online' : 'biblenestra.state.v2';
 const KEY = STORE_KEY;
 
@@ -394,24 +397,49 @@ export function StoreProvider({ children }) {
   const [sync, setSync] = useState({ status: 'saved', at: null });
   const lastSaved = useRef(0);
 
+  const readyRef = useRef(false);
+  const saveTimer = useRef(null);
+  // Writes the latest state (stateRef is always current, even before React re-renders). Runs after the debounce,
+  // and at once when the app leaves the foreground, so a change is not lost when Android stops the app.
+  const flush = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    if (!readyRef.current) return;
+    const snap = stateRef.current;
+    const v = snap.version;
+    if (v === lastSaved.current) return;
+    setSync((cur) => ({ status: 'syncing', at: cur.at }));
+    AsyncStorage.setItem(KEY, JSON.stringify(snap))
+      .then(() => { lastSaved.current = v; setSync({ status: 'saved', at: new Date() }); })
+      .catch(() => setSync((cur) => ({ status: 'failed', at: cur.at, retry: () => dispatch({ type: 'set', patch: {} }) })));
+  }, [dispatch]);
+
   useEffect(() => {
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(KEY);
-        if (raw) dispatch({ type: 'hydrate', state: JSON.parse(raw) });
+        if (raw) {
+          const pristine = stateRef.current.version === 0;
+          dispatch({ type: 'hydrate', state: JSON.parse(raw) });
+          // what was just read is already on the device: no write-back of the same data at start-up
+          if (pristine) lastSaved.current = stateRef.current.version;
+        }
       } catch (e) { /* Start clean */ }
+      readyRef.current = true;
       setReady(true);
     })();
+    return () => flush();
   }, []);
 
   useEffect(() => {
     if (!ready || state.version === lastSaved.current) return;
-    const v = state.version;
-    setSync({ status: 'syncing', at: sync.at });
-    AsyncStorage.setItem(KEY, JSON.stringify(state))
-      .then(() => { lastSaved.current = v; setSync({ status: 'saved', at: new Date() }); })
-      .catch(() => setSync({ status: 'failed', at: sync.at, retry: () => dispatch({ type: 'set', patch: {} }) }));
-  }, [state.version, ready]);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flush, SAVE_DEBOUNCE_MS);
+  }, [state.version, ready, flush]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => { if (st !== 'active') flush(); });
+    return () => sub.remove();
+  }, [flush]);
 
   const value = useMemo(() => ({ state, dispatch, ready, sync, registerEffects, getState }), [state, ready, sync]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -419,4 +447,14 @@ export function StoreProvider({ children }) {
 
 export function useStore() {
   return useContext(Ctx);
+}
+
+// Covered screens (a pushed screen is on top of them) are not visible, so while `frozen` they keep the store view
+// they had when covered: store changes do not re-render them. Live again as soon as they are uncovered.
+export function StoreFreeze({ frozen, children }) {
+  const live = useContext(Ctx);
+  const snap = useRef(null);
+  if (!frozen) snap.current = null;
+  else if (snap.current === null) snap.current = live;
+  return <Ctx.Provider value={frozen && snap.current ? snap.current : live}>{children}</Ctx.Provider>;
 }

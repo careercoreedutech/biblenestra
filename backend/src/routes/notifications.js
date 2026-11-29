@@ -1,6 +1,6 @@
 // Notifications inbox & settings routes
 import { Hono } from 'hono';
-import { body, uuidParam, encodeCursor, decodeCursor } from '../lib/http.js';
+import { body, uuidParam, encodeCursor, decodeCursor, pageLimit } from '../lib/http.js';
 import { q, one } from '../lib/db.js';
 
 const notifications = new Hono();
@@ -9,7 +9,7 @@ const notifications = new Hono();
 notifications.get('/me/notifications', async (c) => {
   const me = c.get('user');
   const cursor = decodeCursor(c.req.query('cursor'));
-  const limit = Math.min(50, Math.max(1, parseInt(c.req.query('limit') || '30', 10)));
+  const limit = pageLimit(c.req.query('limit'), { def: 30, max: 50 });
 
   let sql = `SELECT * FROM notifications WHERE user_id = $1`;
   const params = [me.id];

@@ -65,12 +65,17 @@ export function feeIsActive(row, now = new Date()) {
 /** What the creator sees: the fee for this membership and whether it is paid. */
 export async function creationFeeStatus(env, m, plans, now = new Date()) {
   const cfg = await getCreationFeeConfig(env);
-  const fee = feeFor(cfg, { category: m.category, plans });
   const row = await creationFeeRow(env, m.id);
+  return creationFeeStatusFrom(cfg, await creationFeeEnabled(env), row, m, plans, now);
+}
+
+/** creationFeeStatus with the config, the enabled flag and the fee row already loaded (the membership list batches them). */
+export function creationFeeStatusFrom(cfg, enabled, row, m, plans, now = new Date()) {
+  const fee = feeFor(cfg, { category: m.category, plans });
   const active = feeIsActive(row, now);
   // CREATOR PLANS: the per-membership creation fee is replaced by the creator's plan. Kept dormant behind
   // registerConfig 'membership_creation_fee_enabled' (default off), so nothing is charged unless an admin turns it on.
-  const required = (await creationFeeEnabled(env)) && !!m.creation_fee_required && fee.amountMinor > 0;
+  const required = !!enabled && !!m.creation_fee_required && fee.amountMinor > 0;
   return {
     required,
     amountMinor: fee.amountMinor,

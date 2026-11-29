@@ -23,6 +23,14 @@ export function str(v, { max = 2000, min = 0, field = 'value', optional = false 
   return t;
 }
 
+// PERF / ROBUSTNESS: a page size from a query string. Missing, zero, negative, non-numeric and fractional values fall
+// back to the default (fractions round down); anything above max is capped. Keeps LIMIT ... + 1 valid in SQL.
+export function pageLimit(raw, { def = 20, max = 50 } = {}) {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < 1) return def;
+  return Math.min(n, max);
+}
+
 export function int(v, { min = 0, max = 1e9, field = 'value', optional = false } = {}) {
   if (v === undefined || v === null) { if (optional) return null; throw bad(`${field} is required`); }
   const n = Number(v);

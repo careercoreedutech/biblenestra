@@ -346,10 +346,13 @@ export async function syncAccess(env, membershipId, userId) {
  * Expiry sweep: marks subscriptions past expires_at as 'expired', removes those users from the channel and community
  * and refreshes member counts. Runs from the 15-minute cron and lazily (per user) on membership / chat requests.
  */
-export async function expireDue(env, { userId = null, membershipId = null } = {}) {
+export async function expireDue(env, { userId = null, membershipId = null, limit = null } = {}) {
+  // limit: the cron passes a cap so one run does bounded work; the rest is picked up by the next run.
+  const cond = `status IN ('active','trialing','cancelled') AND expires_at IS NOT NULL AND expires_at <= now()
+       ${userId ? 'AND user_id = $1' : ''} ${membershipId ? `AND membership_id = $${userId ? 2 : 1}` : ''}`;
+  const scoped = limit ? `id IN (SELECT id FROM membership_subscriptions WHERE ${cond} LIMIT ${Math.max(1, Math.floor(Number(limit)))})` : cond;
   const rows = await q(env, `UPDATE membership_subscriptions SET status = 'expired', updated_at = now()
-     WHERE status IN ('active','trialing','cancelled') AND expires_at IS NOT NULL AND expires_at <= now()
-       ${userId ? 'AND user_id = $1' : ''} ${membershipId ? `AND membership_id = $${userId ? 2 : 1}` : ''}
+     WHERE ${scoped}
      RETURNING membership_id, user_id`, [userId, membershipId].filter(Boolean));
   const touched = new Set();
   for (const r of rows) {
@@ -363,7 +366,7 @@ export async function expireDue(env, { userId = null, membershipId = null } = {}
 
 export async function runMembershipCron(env) {
   await lapseCreationFees(env); // creation fee periods that ended unpaid → membership back to draft (Development Update v1)
-  return expireDue(env);
+  return expireDue(env, { limit: 200 }); // PERF: at most 200 lapses per run (the next run takes the rest)
 }
 
 /**

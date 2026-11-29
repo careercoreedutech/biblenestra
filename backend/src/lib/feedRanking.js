@@ -117,21 +117,28 @@ export async function feedRankingConfig(env) {
 // $19 videos only  $20 chat partners  $21 dating matches  $22 prayer bonds  $23 activity topics  $24..$28 weights (chat,
 // dating, prayer, activity, newcomer)
 const POOL_SQL = `
-WITH cand AS (
+WITH affs AS MATERIALIZED (
+  -- PERF: the viewer's reactions and comments, counted per author once (was two correlated subqueries per candidate)
+  SELECT pp.author_id, sum(x.n)::int AS n FROM (
+    SELECT r.post_id, count(*)::int AS n FROM reactions r WHERE r.user_id = $1::uuid GROUP BY r.post_id
+    UNION ALL
+    SELECT c.post_id, count(*)::int AS n FROM comments c WHERE c.author_id = $1::uuid GROUP BY c.post_id
+  ) x JOIN posts pp ON pp.id = x.post_id GROUP BY pp.author_id
+),
+cand AS (
   SELECT p.id, p.author_id, p.kind, p.likes_count, p.comments_count, p.views_count, p.video_plays_count,
     p.video_uid, p.video_url, (p.embed IS NOT NULL) AS has_embed, u.country AS a_country, u.city AS a_city, u.church AS a_church,
     EXISTS (SELECT 1 FROM post_media m WHERE m.post_id = p.id) AS has_media,
     (SELECT count(*)::int FROM unnest(p.topics) t WHERE t = ANY($2::text[])) AS overlap,
     EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1::uuid AND f.followee_id = p.author_id) AS followed,
-    (SELECT count(*)::int FROM reactions r JOIN posts pp ON pp.id = r.post_id WHERE r.user_id = $1::uuid AND pp.author_id = p.author_id)
-      + (SELECT count(*)::int FROM comments c JOIN posts pp ON pp.id = c.post_id WHERE c.author_id = $1::uuid AND pp.author_id = p.author_id) AS aff_n,
+    COALESCE(aff.n, 0) AS aff_n,
     GREATEST(EXTRACT(EPOCH FROM ($6::timestamptz - p.created_at)) / 3600.0, 0) AS age_h,
     (p.author_id = ANY($20::uuid[])) AS chatted,
     (p.author_id = ANY($21::uuid[])) AS dated,
     (p.author_id = ANY($22::uuid[])) AS prayed_with,
     (SELECT count(*)::int FROM unnest(p.topics) t WHERE t = ANY($23::text[]) AND NOT (t = ANY($2::text[]))) AS act_overlap,
     (u.created_at > $6::timestamptz - interval '30 days' AND p.author_id <> $1::uuid) AS newcomer
-  FROM posts p JOIN users u ON u.id = p.author_id
+  FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN affs aff ON aff.author_id = p.author_id
   WHERE NOT p.removed AND p.pinned_at IS NULL AND NOT u.banned AND p.created_at <= $6::timestamptz
     AND (p.video_uid IS NULL OR p.video_status = 'ready' OR p.author_id = $1::uuid)
     AND NOT EXISTS (SELECT 1 FROM hidden_posts h WHERE h.post_id = p.id AND h.user_id = $1::uuid)
@@ -185,39 +192,45 @@ const BOOK_SECTION_TOPICS = {
  *                   the topics of posts the viewer reacted to or commented on in the last 60 days (top 3)
  * Each list is bounded. Every query is independent and cheap (indexed by user).
  */
-export async function viewerSignals(env, viewerId) {
-  const ids = (rows) => rows.map((r) => r.id).filter(Boolean);
-  const safe = (p) => p.catch(() => []);
-  const [chat, dating, prayer, raised, books, engaged] = await Promise.all([
-    safe(q(env, `SELECT DISTINCT o.user_id AS id FROM conversation_members m
+// PERF: the six lists below used to be six round trips. They are one statement now; each list keeps its own bound.
+const SIGNALS_SQL = `SELECT
+  (SELECT COALESCE(json_agg(x.id), '[]'::json) FROM (SELECT DISTINCT o.user_id AS id FROM conversation_members m
       JOIN conversations cv ON cv.id = m.conversation_id AND cv.kind = 'dm'
       JOIN conversation_members o ON o.conversation_id = m.conversation_id AND o.user_id <> m.user_id
       WHERE m.user_id = $1 AND EXISTS (SELECT 1 FROM messages x WHERE x.conversation_id = m.conversation_id AND x.sender_id = $1)
-      LIMIT 300`, [viewerId])),
-    safe(q(env, `SELECT CASE WHEN user_a = $1 THEN user_b ELSE user_a END AS id FROM dating_matches
-      WHERE status = 'active' AND (user_a = $1 OR user_b = $1) LIMIT 300`, [viewerId])),
-    safe(q(env, `SELECT DISTINCT id FROM (
+      LIMIT 300) x) AS chat,
+  (SELECT COALESCE(json_agg(x.id), '[]'::json) FROM (SELECT CASE WHEN user_a = $1 THEN user_b ELSE user_a END AS id FROM dating_matches
+      WHERE status = 'active' AND (user_a = $1 OR user_b = $1) LIMIT 300) x) AS dating,
+  (SELECT COALESCE(json_agg(x.id), '[]'::json) FROM (SELECT DISTINCT id FROM (
         SELECT p.author_id AS id FROM prayers p WHERE NOT p.anonymous AND p.id IN (
           SELECT prayer_id FROM prayer_intercessions WHERE user_id = $1 UNION SELECT prayer_id FROM prayer_candles WHERE user_id = $1)
         UNION
         SELECT i.user_id AS id FROM prayer_intercessions i JOIN prayers p ON p.id = i.prayer_id WHERE p.author_id = $1
-      ) s WHERE id <> $1 LIMIT 300`, [viewerId])),
-    safe(q(env, `SELECT count(*)::int AS n FROM prayers WHERE author_id = $1 AND created_at > now() - interval '120 days'`, [viewerId])),
-    safe(q(env, 'SELECT book_id FROM book_progress WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 30', [viewerId])),
-    safe(q(env, `SELECT t, count(*)::int AS n FROM (
+      ) s WHERE id <> $1 LIMIT 300) x) AS prayer,
+  (SELECT count(*)::int FROM prayers WHERE author_id = $1 AND created_at > now() - interval '120 days') AS raised,
+  (SELECT COALESCE(json_agg(x.book_id), '[]'::json) FROM (SELECT book_id FROM book_progress WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 30) x) AS books,
+  (SELECT COALESCE(json_agg(x.t), '[]'::json) FROM (SELECT t, count(*)::int AS n FROM (
         SELECT p.topics FROM reactions r JOIN posts p ON p.id = r.post_id WHERE r.user_id = $1 AND r.created_at > now() - interval '60 days'
         UNION ALL
         SELECT p.topics FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.author_id = $1 AND c.created_at > now() - interval '60 days'
-      ) s, unnest(s.topics) t GROUP BY t ORDER BY n DESC, t LIMIT 3`, [viewerId])),
-  ]);
+      ) s, unnest(s.topics) t GROUP BY t ORDER BY n DESC, t LIMIT 3) x) AS engaged`;
+
+export async function viewerSignals(env, viewerId) {
+  // One statement for all the lists. If it fails (a missing table on an old database) every list is empty.
+  let row = null;
+  try { row = (await q(env, SIGNALS_SQL, [viewerId]))[0] || null; } catch (e) { row = null; }
+  const ids = (arr) => (Array.isArray(arr) ? arr : []).filter(Boolean);
   const topics = new Set();
-  if (raised[0] && raised[0].n > 0) topics.add('prayer');
-  for (const b of books) {
-    const book = BOOK_CATALOGUE.find((x) => x.id === b.book_id);
+  if (row && Number(row.raised) > 0) topics.add('prayer');
+  for (const bookId of (row && Array.isArray(row.books) ? row.books : [])) {
+    const book = BOOK_CATALOGUE.find((x) => x.id === bookId);
     for (const s of (book && book.sections) || []) if (BOOK_SECTION_TOPICS[s]) topics.add(BOOK_SECTION_TOPICS[s]);
   }
-  for (const e of engaged) if (TOPIC_IDS.includes(e.t)) topics.add(e.t);
-  return { chat: ids(chat), dating: ids(dating), prayer: ids(prayer), activityTopics: [...topics].slice(0, 8) };
+  for (const t of (row && Array.isArray(row.engaged) ? row.engaged : [])) if (TOPIC_IDS.includes(t)) topics.add(t);
+  return {
+    chat: ids(row && row.chat), dating: ids(row && row.dating), prayer: ids(row && row.prayer),
+    activityTopics: [...topics].slice(0, 8),
+  };
 }
 
 const typeOf = (r) => (r.is_video ? 'video' : r.is_prayer ? 'prayer' : r.has_media ? 'image' : 'text');

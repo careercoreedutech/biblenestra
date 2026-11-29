@@ -46,7 +46,7 @@ import { masterTitle, executiveTitle, groupSettingsOf, actorIn, welcomeText, pre
 import { assertMayJoin, joinRequestOf, freePlanOf } from '../lib/memberships.js';
 import { mountGroupRoutes } from './membershipGroups.js'; // MEMBERSHIP GROUPS: /memberships/:id/group/* + welcome + joining
 import { setConfig } from '../lib/wallet.js'; // MEMBERSHIP CREATION FEE (Development Update v1, item 4.2)
-import { getCreationFeeConfig, creationFeeStatus, assertCreationFeePaid, FEE_CYCLES, feeFor, creationFeeEnabled } from '../lib/membershipFees.js';
+import { getCreationFeeConfig, creationFeeStatus, creationFeeStatusFrom, assertCreationFeePaid, FEE_CYCLES, feeFor, creationFeeEnabled } from '../lib/membershipFees.js';
 import { assertCreatorCanCreate } from '../lib/creatorPlans.js'; // CREATOR PLANS: a creator must have a plan that lets them create (Free, or a paid plan in date)
 import { startCreationFeeCheckout } from '../lib/paystackCheckout.js';
 import { creatorStats } from '../lib/membershipCreator.js'; // CREATOR DASHBOARD (item 4.3)
@@ -73,7 +73,10 @@ const membershipRequired = (m, sub) => {
 
 async function findMembership(env, ref) {
   if (isUuid(ref)) return one(env, 'SELECT * FROM memberships WHERE id = $1', [ref]);
-  return one(env, 'SELECT * FROM memberships WHERE slug = $1', [String(ref || '').toLowerCase()]);
+  // PERF / ROBUSTNESS: a slug is [a-z0-9-]; anything else (a NUL byte, say) is not a membership and never reaches the database
+  const slug = String(ref || '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{1,79}$/.test(slug)) return null;
+  return one(env, 'SELECT * FROM memberships WHERE slug = $1', [slug]);
 }
 const canManage = (env, me, m) => isPlatformAdmin(me) || (publicCreation(env) && m.owner_id === me.id);
 
@@ -150,9 +153,23 @@ export async function membershipChatGuard(c, next) {
 }
 
 /** GET /conversations: run the caller's lazy expiry first so a lapsed membership drops out of the chat list at once. */
+// PERF: the sweep is a write, and every membership / chat GET used to run it. Access never depends on the sweep (hasAccess
+// reads expires_at directly), so it runs at most once a minute per user per isolate; the 15-minute cron does the rest.
+const LAZY_EXPIRY_EVERY_MS = 60 * 1000;
+const lazyExpiryAt = new WeakMap(); // database handle → Map(userId → last sweep time)
+const lazyExpiryNeon = new Map();
 export async function membershipLazyExpiry(c, next) {
   const me = c.get('user');
-  if (me && c.req.method === 'GET') await expireDue(c.env, { userId: me.id }).catch(() => {});
+  if (me && c.req.method === 'GET') {
+    let seen = c.env.__db ? lazyExpiryAt.get(c.env.__db) : lazyExpiryNeon;
+    if (c.env.__db && !seen) { seen = new Map(); lazyExpiryAt.set(c.env.__db, seen); }
+    const now = Date.now();
+    if (!(seen.get(me.id) > now - LAZY_EXPIRY_EVERY_MS)) {
+      if (seen.size > 5000) seen.clear();
+      seen.set(me.id, now);
+      await expireDue(c.env, { userId: me.id }).catch(() => {});
+    }
+  }
   return next();
 }
 
@@ -352,40 +369,83 @@ async function sectionStats(env, m) {
   };
 }
 
-async function manageShape(c, m) {
+// PERF: the admin / owner view of memberships, for one row or for a whole list. The per-membership parts (plans, promos,
+// lessons, owner, subscriber and admin counts, section message counts, creation-fee row) are fetched once for all the
+// rows, so the list costs a fixed number of queries instead of about ten per membership.
+async function manageShapes(c, rows) {
   const env = c.env;
-  const plans = await plansOf(env, [m.id], { all: true });
-  const promos = await q(env, 'SELECT * FROM membership_promos WHERE membership_id = $1 ORDER BY created_at DESC', [m.id]);
-  const lessons = await q(env, 'SELECT * FROM membership_lessons WHERE membership_id = $1 ORDER BY position, created_at', [m.id]);
-  const owner = m.owner_id ? await one(env, 'SELECT * FROM users WHERE id = $1', [m.owner_id]) : null;
-  const subs = await one(env, `SELECT count(*) FILTER (WHERE status IN ('active','trialing','cancelled') AND (expires_at IS NULL OR expires_at > now()))::int AS active,
-      count(*)::int AS total FROM membership_subscriptions WHERE membership_id = $1`, [m.id]);
-  return {
-    ...cardShape(env, origin(c), m, plans),
-    description: m.description || '',
-    benefits: benefitsOf(m),
-    faqs: faqsOf(m),
-    questions: questionsOf(m),
-    creatorName: m.creator_name || '',
-    creatorBio: m.creator_bio || '',
-    sortOrder: m.sort_order || 0,
-    rules: m.rules || '',
-    visibility: (m.group_settings && m.group_settings.visibility) || 'public',
-    creationFee: await creationFeeStatus(env, m, plans), // admin monitor: fee due / paid / lapsed
-    adGate: settingsOfRow(m), // MEMBERSHIP AD GATE: the ads setting (enabled, ads, frequency) for admins and owners
-    owner: owner ? { id: owner.id, name: owner.display_name, handle: owner.handle } : null,
-    creator: creatorShape(m, owner),
-    plans: plans.map(planShape),
-    promos: promos.map((p) => ({ id: p.id, code: p.code, kind: p.kind, value: Number(p.value), maxUses: p.max_uses, uses: p.uses, expiresAt: p.expires_at ? new Date(p.expires_at).toISOString() : null, active: !!p.active })),
-    lessons: lessons.map((l) => lessonShape(l)),
-    channelId: m.channel_id || null,
-    communityId: m.community_id || null,
-    // MEMBERSHIP GROUPS: the two sections by name (+ post / message counts for the admin tab)
-    sections: await sectionStats(env, m),
-    groupSettings: groupSettingsOf(m),
-    adminsCount: (await one(env, 'SELECT count(*)::int AS n FROM membership_admins WHERE membership_id = $1', [m.id])).n,
-    subscribers: subs,
+  if (!rows.length) return [];
+  const ids = rows.map((m) => m.id);
+  const ownerIds = [...new Set(rows.map((m) => m.owner_id).filter(Boolean))];
+  const convIds = [...new Set(rows.flatMap((m) => [m.channel_id, m.community_id]).filter(Boolean))];
+  const groupBy = (list, key) => {
+    const out = new Map();
+    for (const r of list) { const k = r[key]; if (!out.has(k)) out.set(k, []); out.get(k).push(r); }
+    return out;
   };
+  const [plansAll, promosAll, lessonsAll, owners, subCounts, adminCounts, msgCounts, feeRows, cfg, enabled] = await Promise.all([
+    q(env, 'SELECT * FROM membership_plans WHERE membership_id = ANY($1::uuid[]) ORDER BY sort_order, price_minor', [ids]),
+    q(env, 'SELECT * FROM membership_promos WHERE membership_id = ANY($1::uuid[]) ORDER BY created_at DESC', [ids]),
+    q(env, 'SELECT * FROM membership_lessons WHERE membership_id = ANY($1::uuid[]) ORDER BY position, created_at', [ids]),
+    ownerIds.length ? q(env, 'SELECT * FROM users WHERE id = ANY($1::uuid[])', [ownerIds]) : [],
+    q(env, `SELECT membership_id, count(*) FILTER (WHERE status IN ('active','trialing','cancelled') AND (expires_at IS NULL OR expires_at > now()))::int AS active,
+        count(*)::int AS total FROM membership_subscriptions WHERE membership_id = ANY($1::uuid[]) GROUP BY membership_id`, [ids]),
+    q(env, 'SELECT membership_id, count(*)::int AS n FROM membership_admins WHERE membership_id = ANY($1::uuid[]) GROUP BY membership_id', [ids]),
+    convIds.length ? q(env, `SELECT conversation_id, count(*)::int AS channel_n, count(*) FILTER (WHERE kind <> 'shared_post')::int AS community_n
+        FROM messages WHERE conversation_id = ANY($1::uuid[]) AND NOT deleted AND kind <> 'system' GROUP BY conversation_id`, [convIds]) : [],
+    q(env, 'SELECT * FROM membership_creation_fees WHERE membership_id = ANY($1::uuid[])', [ids]),
+    getCreationFeeConfig(env),
+    creationFeeEnabled(env),
+  ]);
+  const plansBy = groupBy(plansAll, 'membership_id');
+  const promosBy = groupBy(promosAll, 'membership_id');
+  const lessonsBy = groupBy(lessonsAll, 'membership_id');
+  const ownerBy = new Map(owners.map((u) => [u.id, u]));
+  const subsBy = new Map(subCounts.map((r) => [r.membership_id, { active: r.active, total: r.total }]));
+  const adminsBy = new Map(adminCounts.map((r) => [r.membership_id, r.n]));
+  const msgBy = new Map(msgCounts.map((r) => [r.conversation_id, r]));
+  const feeBy = new Map(feeRows.map((r) => [r.membership_id, r]));
+  const countIn = (id, field) => (id && msgBy.has(id) ? msgBy.get(id)[field] : 0);
+  const o = origin(c);
+  return rows.map((m) => {
+    const plans = plansBy.get(m.id) || [];
+    const promos = promosBy.get(m.id) || [];
+    const lessons = lessonsBy.get(m.id) || [];
+    const owner = m.owner_id ? ownerBy.get(m.owner_id) || null : null;
+    return {
+      ...cardShape(env, o, m, plans),
+      description: m.description || '',
+      benefits: benefitsOf(m),
+      faqs: faqsOf(m),
+      questions: questionsOf(m),
+      creatorName: m.creator_name || '',
+      creatorBio: m.creator_bio || '',
+      sortOrder: m.sort_order || 0,
+      rules: m.rules || '',
+      visibility: (m.group_settings && m.group_settings.visibility) || 'public',
+      creationFee: creationFeeStatusFrom(cfg, enabled, feeBy.get(m.id) || null, m, plans, new Date()), // admin monitor: fee due / paid / lapsed
+      adGate: settingsOfRow(m), // MEMBERSHIP AD GATE: the ads setting (enabled, ads, frequency) for admins and owners
+      owner: owner ? { id: owner.id, name: owner.display_name, handle: owner.handle } : null,
+      creator: creatorShape(m, owner),
+      plans: plans.map(planShape),
+      promos: promos.map((p) => ({ id: p.id, code: p.code, kind: p.kind, value: Number(p.value), maxUses: p.max_uses, uses: p.uses, expiresAt: p.expires_at ? new Date(p.expires_at).toISOString() : null, active: !!p.active })),
+      lessons: lessons.map((l) => lessonShape(l)),
+      channelId: m.channel_id || null,
+      communityId: m.community_id || null,
+      // MEMBERSHIP GROUPS: the two sections by name (+ post / message counts for the admin tab)
+      sections: {
+        master: { id: m.channel_id || null, name: MASTER, posts: countIn(m.channel_id, 'channel_n') },
+        executive: { id: m.community_id || null, name: EXECUTIVE, messages: countIn(m.community_id, 'community_n') },
+      },
+      groupSettings: groupSettingsOf(m),
+      adminsCount: adminsBy.get(m.id) || 0,
+      subscribers: subsBy.get(m.id) || { active: 0, total: 0 },
+    };
+  });
+}
+
+async function manageShape(c, m) {
+  return (await manageShapes(c, [m]))[0];
 }
 
 membershipsApp.get('/memberships/manage', async (c) => {
@@ -393,8 +453,7 @@ membershipsApp.get('/memberships/manage', async (c) => {
   const admin = isPlatformAdmin(me);
   if (!admin && !publicCreation(c.env)) throw forbidden('Only admins can manage memberships', 'ADMIN_ONLY');
   const rows = await q(c.env, `SELECT * FROM memberships ${admin ? '' : "WHERE owner_id = $1 AND (group_settings->>'deletedAt') IS NULL"} ORDER BY created_at DESC LIMIT 300`, admin ? [] : [me.id]);
-  const items = [];
-  for (const r of rows) items.push(await manageShape(c, r));
+  const items = await manageShapes(c, rows);
   return c.json({
     items, categories: CATEGORIES, intervals: INTERVALS,
     flags: { publicCreation: publicCreation(c.env), testCheckout: testCheckoutAllowed(c.env, me), playConfigured: playConfigured(c.env) },

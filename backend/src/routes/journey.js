@@ -22,10 +22,10 @@ import {
 export const journey = new Hono();
 
 // The user's local day for "today": explicit tz, else the goal's zone, else the offset the app sends.
-async function viewerDay(c, me) {
+async function viewerDay(c, me, goalRow = undefined) {
   const tz = c.req.query('tz');
   const off = Number(c.req.query('tzOffset') ?? c.req.header('X-TZ-Offset'));
-  const goal = goalView(await getGoal(c.env, me.id));
+  const goal = goalView(goalRow === undefined ? await getGoal(c.env, me.id) : goalRow);
   const zone = zoneOf(tz) ? tz : (zoneOf(goal.timezone) ? goal.timezone : null);
   const offset = Number.isInteger(off) ? off : (Number.isInteger(me.tz_offset) ? me.tz_offset : undefined);
   return { tz: zone, tzOffset: offset, today: localDay(Date.now(), zone, offset) };
@@ -59,8 +59,9 @@ journey.post('/journey/events/sync', async (c) => {
 
 journey.get('/journey/stats', async (c) => {
   const me = c.get('user');
-  const v = await viewerDay(c, me);
-  return c.json(await statsFor(c.env, me.id, { tz: v.tz, tzOffset: v.tzOffset }));
+  const goalRow = await getGoal(c.env, me.id); // loaded once, shared by the day and the stats
+  const v = await viewerDay(c, me, goalRow);
+  return c.json(await statsFor(c.env, me.id, { tz: v.tz, tzOffset: v.tzOffset, goalRow }));
 });
 
 journey.get('/journey/achievements', async (c) => {

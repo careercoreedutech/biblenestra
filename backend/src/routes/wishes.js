@@ -1,6 +1,6 @@
 // Make a Wish routes
 import { Hono } from 'hono';
-import { body, str, uuidParam, bad, notFound, encodeCursor, decodeCursor } from '../lib/http.js';
+import { body, str, uuidParam, bad, notFound, encodeCursor, decodeCursor, pageLimit } from '../lib/http.js';
 import { q, one } from '../lib/db.js';
 import { userJson } from '../lib/shape.js';
 
@@ -29,7 +29,7 @@ function wishShape(r, meId) {
 wishes.get('/wishes', async (c) => {
   const me = c.get('user');
   const cursor = decodeCursor(c.req.query('cursor'));
-  const limit = Math.min(50, Math.max(1, parseInt(c.req.query('limit') || '20', 10)));
+  const limit = pageLimit(c.req.query('limit'), { def: 20, max: 50 });
   const category = c.req.query('category');
 
   let sql = `
